@@ -137,8 +137,8 @@ CMake/                 Find modules (CPM), EDrumsTargetSetup.cmake
   cutting and tail moves reuse `getHeadUpTo`, `getTailFrom` and
   `withTimelineEnd` from `Edit/Model/Segment.h`.
 
-Where later milestones go: the timeline, waveform peak cache, transients,
-quantize and export each get their own module; quantize hands its result to
+Where later milestones go: the timeline and export each get their own module;
+a quantize result reaches the player as one undo step through
 `Session::applyEdit`.
 
 ## Realtime rules
