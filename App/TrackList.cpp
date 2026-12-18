@@ -41,10 +41,16 @@ void TrackList::removeAllRows()
 
 void TrackList::addRow(const Track& track, int trackIndex)
 {
-    auto& row = rows.createNew(track);
+    auto& row = rows.createNew(track, trackIndex);
 
     row.onMixChange = [this, trackIndex](const ChannelSettings& mix)
     { onMixChange(trackIndex, mix); };
+
+    row.onRoleChange = [this, trackIndex](DrumRole role)
+    { onRoleChange(trackIndex, role); };
+
+    row.onOnsetSettingsChange = [this, trackIndex](const OnsetSettings& onsets)
+    { onOnsetSettingsChange(trackIndex, onsets); };
 
     addAndMakeVisible(row);
 }

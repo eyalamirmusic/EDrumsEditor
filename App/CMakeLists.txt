@@ -8,10 +8,12 @@ eacp_add_app(EDrumsEditor
         LaunchFiles.cpp
         MainView.cpp
         ProgressPanel.cpp
+        QuantizePanel.cpp
         TempoBar.cpp
         TimelineRuler.cpp
         TimelineView.cpp
         TrackLanes.cpp
+        TrackLanesHits.cpp
         TrackList.cpp
         TrackRow.cpp
         TransportBar.cpp

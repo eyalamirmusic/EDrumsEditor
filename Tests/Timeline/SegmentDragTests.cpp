@@ -118,4 +118,38 @@ auto tDescriptions = test("SegmentDrag/describesEachKindOfDrag") = []
     check(describeDrag(SegmentPart::FadeOut) == "Fade out");
     check(describeDrag(SegmentPart::None).empty());
 };
+
+// Lines every 24000 frames: quarter notes at 120 bpm and 48 kHz.
+Grid makeBeatGrid()
+{
+    return {TempoMap::fixed(120.0), 48000.0, GridDivision::Beat};
+}
+
+FrameCount snapTo(SegmentPart part, FrameCount press, FrameCount frame)
+{
+    auto drag = SegmentDrag {.original = makeSplitEdit(),
+                             .hit = {.segment = 1, .part = part},
+                             .pressFrame = press};
+
+    return snapDragFrame(drag, frame, makeBeatGrid());
+}
+
+auto tSnapMove = test("SegmentDrag/snapPutsAMovedSegmentsStartOnTheGrid") = []
+{
+    auto frame = snapTo(SegmentPart::Body, 50'000, 59'000);
+    auto edit = dragTo(1, SegmentPart::Body, 50'000, frame);
+
+    check(getSegment(edit, 1).timelineStart == 48'000);
+};
+
+auto tSnapEdge = test("SegmentDrag/snapPutsATrimmedEdgeOnTheGrid") = []
+{
+    auto frame = snapTo(SegmentPart::EndEdge, 99'000, 95'000);
+    auto edit = dragTo(1, SegmentPart::EndEdge, 99'000, frame);
+
+    check(getSegment(edit, 1).getTimelineEnd() == 96'000);
+};
+
+auto tSnapFade = test("SegmentDrag/fadesAreNotSnapped") = []
+{ check(snapTo(SegmentPart::FadeIn, 41'000, 43'210) == 43'210); };
 } // namespace SegmentDragTests

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "HitMarkers.h"
 #include "LaneLayout.h"
 #include "LanePeaks.h"
 #include "RulerMarks.h"

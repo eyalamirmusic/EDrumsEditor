@@ -128,11 +128,19 @@ CMake/                 Find modules (CPM), EDrumsTargetSetup.cmake
 - **Session** (on `Project`, `Document`, `Export`): `Session` ties a `Project`
   to an `AudioEngine`: imports, keeps the player's sources, channels and edit
   list in step, opens the device at the project rate, runs the transport. It
-  owns the drum edit in an `UndoHistory<EditList>`, restarted when drum tracks
-  are imported or a project is opened; every edit (`splitAt`, `moveSegments`,
-  `setSegmentFades`, `removeSegment`, or a whole list through
+  owns a `DrumEdit` (the edit list, the `HitMap`, the pre-quantize edit and
+  quantize's warnings) in one `UndoHistory<DrumEdit>`, restarted when drum
+  tracks are imported or a project is opened; every edit (`splitAt`,
+  `moveSegments`, `setSegmentFades`, `removeSegment`, or a whole list through
   `applyEdit(list, description)`) is one undo step and reaches the player at
-  once. Project files: `newProject`, `open(LoadedProject)` (adopts a project
+  once. `SessionHits.cpp`: `detectHits` (background, one "Detect hits" step;
+  the detection after opening a project restores hits without a step),
+  `addHit`/`removeHit`/`nudgeHit`/`setTriggerTrack`/`setHitSettings` (each a
+  step), role changes re-detect everything and onset-settings changes
+  re-detect that track (roles and onset settings live on the tracks, like
+  the mix, and are not undoable). `quantize` always starts from
+  `getEditToQuantize` (the edit before the last quantize, while quantized),
+  as does `previewQuantize`. Project files: `newProject`, `open(LoadedProject)` (adopts a project
   already loaded), `loadProject(file)` (an `OpenResult`: an error leaves the
   session as it was; problems list what did not load) and `saveProject(file)`;
   `hasUnsavedChanges` is set by every change and cleared by saving or opening.
@@ -169,25 +177,31 @@ CMake/                 Find modules (CPM), EDrumsTargetSetup.cmake
 - **Document** (on `Project`, `Edit`, `Timing`, `Transients`, `Quantize`): the
   project file, `.edrums` JSON written with Miro. `Model/` holds the reflected
   `ProjectDocument` (`version`, sample rate, tracks, edit, tempo, grid,
-  transient settings, hits, quantize settings once changed), kept apart from
+  transient settings, the hit edits as `HitEditsDocument` (whether hits were
+  detected, the user's `HitChange`s and added hits; detection runs again on
+  load and the edits are re-applied), the pre-quantize edit, quantize
+  settings once changed), kept apart from
   the runtime types; each area converts with overloaded `toDocument` /
   `fromDocument` (the edit through `EditList::fromSegments`). `Files/`:
   `FileReference` (each WAV relative to the project file and absolute, resolved
   relative first) and `ProjectFile` (`saveProjectFile`, atomic;
   `loadProjectFile` / `parseProjectDocument`, errors as values, refusing a newer
   `currentDocumentVersion`). `Model/ProjectConversion` (`toDocument` of a whole
-  `Project` with its edit and hits). `Loading/TrackLoading` (`loadTracks` into
+  `Project` with its `DrumEdit`). `Loading/TrackLoading` (`loadTracks` into
   a `Project` with each track's name, role, onset settings and mix, reporting
-  missing files and rate mismatches with Project's message; `remapHitTracks`
-  for tracks that did not load) and `Loading/ProjectLoading` (`loadProject`:
-  a `LoadedProject` of the project, its settings, the edit, fresh and reported
-  when it no longer fits the drum tracks, and the hits).
+  missing files and rate mismatches with Project's message) and
+  `Loading/ProjectLoading` (`loadProject`: a `LoadedProject` of the project,
+  its settings and a `DrumEdit` whose edit is fresh, and reported, when it no
+  longer fits the drum tracks; `restoreHitEdits` remaps trigger tracks of
+  tracks that did not load; `hitsWereDetected` asks Session to detect again).
 - **Timeline** (on `Edit`, `Peaks`, `Timing`; no UI): the timeline view's
   testable maths. `TimeAxis` (frames to x and back, zoom around an anchor,
   scroll limits, page-follow), `LaneLayout` (lane spans, vertical scroll, lane
   under a point), `SegmentHitTest` (fade handles, edges and bodies of the
   edit's segments), `SegmentDrag` (`applyDrag` from the edit the drag began
-  with, `findDraggedSegment`, undo descriptions), `RulerMarks` (grid lines
+  with, `snapDragFrame` to the grid, `findDraggedSegment`, undo
+  descriptions), `HitMarkers` (where the edit plays each hit's cut and onset,
+  preferring the segment cut at the hit; `findHitMarkerAt`), `RulerMarks` (grid lines
   thinned by spacing, bar label stride, round time ticks), `LanePeaks`
   (segments to `PeakSegment`s and the per-column peaks cached per zoom) and
   `TimingLabels` (bpm parsing, signature and division names).
@@ -198,16 +212,24 @@ CMake/                 Find modules (CPM), EDrumsTargetSetup.cmake
   track or a regroup), `AsyncTransientAnalyser` (a whole analysis or one
   track's re-detection on the thread pool, delivered on the message thread;
   the `AsyncPeakBuilder` pattern), `toQuantizeAnchors` / `quantizeHits` and
-  `previewQuantize` (each hit's planned offset and whether it is captured).
+  `previewQuantize` (each hit's planned offset and whether it is captured),
+  `DrumEdit` (what Session's undo history and the project file hold).
   Defaults go together: a 10 ms pre-roll holds quantize's 5 ms crossfade and
   lets a hit move up to 5 ms later than the one before without a double hit.
 
 The app (`App/`): `MainView` holds the `TransportBar`, the `TempoBar` (fixed
-bpm and signature, MIDI tempo import, grid division) and the `TimelineView`:
-`TrackList` headers beside `TrackLanes` (waveforms, grid, segments, editing
-drags), the `TimelineRuler` and the playhead. Edits go through `Session`.
+bpm and signature, MIDI tempo import, grid division), the `QuantizePanel`
+(Detect Hits / Cancel with progress, Snap, Preview, Quantize, hit and warning
+counts; strength, capture window, swing, crossfade and longest fill sliders)
+and the `TimelineView`: `TrackList` headers (`TrackRow`: mix, and for drums
+role and sensitivity) beside `TrackLanes` (waveforms, grid, segments, editing
+drags; `TrackLanesHits.cpp` draws hit markers, the quantize preview's arrows
+and warning flags and handles the marker strip: click adds, drag nudges,
+Shift/right-click sets the trigger track, Delete removes the selected hit),
+the `TimelineRuler` and the playhead. Edits go through `Session`.
 `AppMenu` has File (New, Open, Save, Save As, Export Stems on Cmd+N/O/S/
-Shift+S/E) and Edit (Undo/Redo on Cmd+Z / Cmd+Shift+Z). `MainView` asks before
+Shift+S/E), Edit (Undo/Redo on Cmd+Z / Cmd+Shift+Z) and Groove (Detect Hits
+Cmd+D, Quantize Cmd+U). `MainView` asks before
 New or Open loses unsaved changes, keeps the window title ("Song* - EDrums
 Editor") through `onTitleChange`, and runs the `AsyncStemExporter` with a
 `ProgressPanel` (task name, bar, Cancel) over the transport bar's right side.
@@ -217,10 +239,9 @@ Editor") through `onTitleChange`, and runs the `AsyncStemExporter` with a
 `Apps::setQuitHandler` (macOS only); closing the window does not ask yet, since
 eacp's window close cannot be refused.
 
-Where later milestones go: a quantize result
-reaches the player as one undo step through `Session::applyEdit`, and the
-timeline shows it once `MainView` calls `showEdit`. Hit and onset markers
-draw in `TrackLanes`, placed with `TimeAxis`.
+Every session change the UI makes ends in `MainView::showEdit`, which pushes
+the edit, hits, warnings and (when Preview is on) the quantize preview to the
+timeline.
 
 ## Realtime rules
 

@@ -53,26 +53,27 @@ EditList makeEditedList()
     return list;
 }
 
-Vector<Hit> makeHits()
+// A kick and a snare hit together at 1000, the kick alone at 9000.
+TransientAnalysis makeKitAnalysis()
 {
-    auto detected = Hit {.onsets = {{.track = 0,
-                                     .onset = {.position = 1000, .strength = 0.9f},
-                                     .alignedPosition = 1000},
-                                    {.track = 2,
-                                     .onset = {.position = 1040, .strength = 0.4f},
-                                     .alignedPosition = 1010}},
-                         .triggerTrack = 0,
-                         .position = 1000,
-                         .cutPoint = 904};
-
-    auto placedByHand = Hit {.position = 5000, .cutPoint = 4904};
-
-    return {detected, placedByHand};
+    return {.tracks = {{.role = DrumRole::Kick,
+                        .onsets = {{.position = 1000, .strength = 0.9f},
+                                   {.position = 9000, .strength = 0.9f}}},
+                       {.role = DrumRole::Snare,
+                        .onsets = {{.position = 1010, .strength = 0.6f}}}}};
 }
 
-bool haveSameHits(const Vector<Hit>& a, const Vector<Hit>& b)
+HitMap makeDetectedHitMap()
 {
-    return toDocument(a) == toDocument(b);
+    auto map =
+        HitMap(48000.0, {{.role = DrumRole::Kick}, {.role = DrumRole::Snare}});
+    map.setAnalysis(makeKitAnalysis());
+    return map;
+}
+
+Vector<FrameCount> getHitPositions(const HitMap& map)
+{
+    return map.getHits().transform([](const Hit& hit) { return hit.position; });
 }
 
 auto tMix = test("Conversion/mixSurvivesJSON") = []
@@ -192,15 +193,47 @@ auto tTransientSettings = test("Conversion/transientSettingsSurviveJSON") = []
     check(toDocument(loaded) == toDocument(settings));
 };
 
-auto tHits = test("Conversion/hitsAndHandPlacedHitsSurviveJSON") = []
+auto tHitEdits = test("Conversion/hitEditsSurviveJSONAndApplyToANewDetection") = []
 {
-    auto hits = makeHits();
+    auto edited = makeDetectedHitMap();
+    edited.removeHit(1);
+    edited.nudgeHit(0, 24);
+    edited.setTriggerTrack(0, 1);
+    edited.addHit(5000);
 
-    auto loaded = fromDocument(throughJSON(toDocument(hits)));
+    auto document = throughJSON(toDocument(edited));
 
-    check(haveSameHits(loaded, hits));
-    check(loaded[1].triggerTrack == Hit::noTrigger);
-    check(loaded[1].onsets.empty());
+    auto restored = makeDetectedHitMap();
+    auto trackIndices = Vector<int> {0, 1};
+    restoreHitEdits(restored, document, trackIndices);
+
+    check(document.detected);
+    check(getHitPositions(restored) == getHitPositions(edited));
+    check(restored.getHits()[0].triggerTrack == 1);
+};
+
+auto tHitEditsRemap =
+    test("Conversion/aTriggerTrackThatDidNotLoadFallsBackToDetection") = []
+{
+    auto edited = makeDetectedHitMap();
+    edited.setTriggerTrack(0, 1);
+
+    auto restored = makeDetectedHitMap();
+    auto trackIndices = Vector<int> {0, trackNotLoaded};
+    restoreHitEdits(restored, toDocument(edited), trackIndices);
+
+    check(restored.getHits()[0].triggerTrack == 0);
+};
+
+auto tUndetected = test("Conversion/anUndetectedHitMapSavesNoDetection") = []
+{
+    auto map = HitMap(48000.0, {{.role = DrumRole::Kick}});
+    map.addHit(300);
+
+    auto document = toDocument(map);
+
+    check(!document.detected);
+    check(document.addedHits == Vector<FrameCount> {300});
 };
 
 auto tQuantize = test("Conversion/quantizeSettingsSurviveJSON") = []

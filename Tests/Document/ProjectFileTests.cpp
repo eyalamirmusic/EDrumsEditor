@@ -41,8 +41,9 @@ ProjectDocument makeFullDocument()
     document.transients =
         toDocument(TransientSettings {.maxAmbientDelaySeconds = 0.02});
 
-    document.hits.add(toDocument(
-        Hit {.triggerTrack = Hit::noTrigger, .position = 2400, .cutPoint = 2304}));
+    document.hits = {.detected = true,
+                     .changes = {{.key = 1200, .isRemoved = true}},
+                     .addedHits = {2400}};
 
     auto quantize = getDefaultQuantizeSettings(48000.0);
     quantize.strength = 0.75;

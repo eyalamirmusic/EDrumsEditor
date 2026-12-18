@@ -95,4 +95,9 @@ bool isValid(const EditList& list) noexcept;
 // empty when no segment does.
 std::optional<FrameCount> findTimelineFrame(const EditList& list,
                                             FrameCount sourceFrame) noexcept;
+
+// The source frame the edit plays at a timeline frame: from the latest-starting
+// segment there (findSegmentAt); empty in a gap.
+std::optional<FrameCount> findSourceFrame(const EditList& list,
+                                          FrameCount timelineFrame) noexcept;
 } // namespace EDrums

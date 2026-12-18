@@ -70,4 +70,43 @@ inline Color getLaneSeparator()
 {
     return Color::black(0.5f);
 }
+
+// A colour per track for the hits it triggers, repeating after eight; grey for
+// hits placed by hand.
+inline Color getTriggerTrack(int track, float alpha = 1.f)
+{
+    constexpr unsigned palette[] = {0xF2A541,
+                                    0x7BD389,
+                                    0xE26D8C,
+                                    0x9C89F0,
+                                    0x5FD4D0,
+                                    0xF0E36B,
+                                    0xF08A5D,
+                                    0x8FB8F0};
+
+    if (track < 0)
+        return Color::fromRGB(0xBFBFBF, alpha);
+
+    return Color::fromRGB(palette[track % 8], alpha);
+}
+
+inline Color getMarkerStrip()
+{
+    return Color::black(0.25f);
+}
+
+inline Color getSelectedHit()
+{
+    return Color::white();
+}
+
+inline Color getQuantizeMove()
+{
+    return Color::fromRGB(0x9FD8F5, 0.9f);
+}
+
+inline Color getQuantizeWarning()
+{
+    return Color::fromRGB(0xFF5A4F);
+}
 } // namespace EDrums::App::TimelineColours

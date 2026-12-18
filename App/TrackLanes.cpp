@@ -56,6 +56,11 @@ void TrackLanes::setGrid(const Grid& newGrid)
     repaint();
 }
 
+void TrackLanes::setSnapToGrid(bool shouldSnap)
+{
+    snapToGrid = shouldSnap;
+}
+
 void TrackLanes::setEdit(const EditList& newEdit)
 {
     edit = newEdit;
@@ -63,6 +68,7 @@ void TrackLanes::setEdit(const EditList& newEdit)
     if (!edit.isValidIndex(selectedSegment))
         selectedSegment = -1;
 
+    placeMarkers();
     repaint();
 }
 
@@ -110,8 +116,14 @@ void TrackLanes::paint(UI::Graphics& g)
         paintWaveform(g, *lanes[index], bounds);
 
         if (lanes[index]->kind == TrackKind::Drum)
+        {
             paintSegments(g, bounds);
+            paintHits(g, index, bounds);
+            paintQuantizePreview(g, index, bounds);
+        }
     }
+
+    paintQuantizeWarnings(g);
 }
 
 void TrackLanes::paintLane(UI::Graphics& g, Lane& lane, UI::Rect bounds)
@@ -245,11 +257,18 @@ SegmentHit TrackLanes::findSegmentPartAt(UI::Point position) const
 void TrackLanes::select(int segment)
 {
     selectedSegment = segment;
+    selectedHit = -1;
     repaint();
 }
 
 void TrackLanes::mouseDown(const UI::MouseEvent& event)
 {
+    if (auto lane = findMarkerStripAt(event.position); lane >= 0)
+    {
+        pressMarkerStrip(event, lane);
+        return;
+    }
+
     auto frame = axis.xToFrame(event.position.x);
     auto hit = findSegmentPartAt(event.position);
 
@@ -271,19 +290,36 @@ void TrackLanes::mouseDrag(const UI::MouseEvent& event)
 {
     auto frame = axis.xToFrame(event.position.x);
 
+    if (hitDrag)
+    {
+        hitDrag->offset = frame - hitDrag->pressFrame;
+        repaint();
+        return;
+    }
+
     if (!drag)
     {
         onSeek(frame);
         return;
     }
 
+    if (snapToGrid)
+        frame = snapDragFrame(*drag, frame, grid);
+
     preview = applyDrag(*drag, frame);
     selectedSegment = findDraggedSegment(*drag, *preview);
+    placeMarkers();
     repaint();
 }
 
 void TrackLanes::mouseUp(const UI::MouseEvent& event)
 {
+    if (hitDrag)
+    {
+        finishHitDrag();
+        return;
+    }
+
     if (drag && (!preview || *preview == drag->original))
         onSeek(axis.xToFrame(event.position.x));
 
@@ -294,6 +330,8 @@ void TrackLanes::mouseCancel(const UI::MouseEvent&)
 {
     drag.reset();
     preview.reset();
+    hitDrag.reset();
+    placeMarkers();
     repaint();
 }
 
@@ -305,11 +343,18 @@ void TrackLanes::finishDrag()
     if (finished && result && *result != finished->original)
         onEdit(*result, describeDrag(finished->hit.part));
 
+    placeMarkers();
     repaint();
 }
 
 void TrackLanes::mouseMove(const UI::MouseEvent& event)
 {
+    if (findMarkerStripAt(event.position) >= 0)
+    {
+        setMouseCursor(Graphics::MouseCursor::Crosshair);
+        return;
+    }
+
     switch (findSegmentPartAt(event.position).part)
     {
         case SegmentPart::StartEdge:

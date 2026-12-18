@@ -62,37 +62,6 @@ void restoreTrackSettings(Project& project, int index, const TrackDocument& trac
     project.setTrackOnsetSettings(index, fromDocument(track.onsets));
     project.setTrackMix(index, fromDocument(track.mix));
 }
-
-int remapTrack(int track, Span<const int> trackIndices) noexcept
-{
-    if (track < 0 || track >= (int) trackIndices.size())
-        return trackNotLoaded;
-
-    return trackIndices[(std::size_t) track];
-}
-
-Hit remapHit(Hit hit, Span<const int> trackIndices)
-{
-    auto onsets = Vector<HitOnset>();
-
-    for (auto onset: hit.onsets)
-    {
-        onset.track = remapTrack(onset.track, trackIndices);
-
-        if (onset.track != trackNotLoaded)
-            onsets.add(onset);
-    }
-
-    hit.onsets = std::move(onsets);
-
-    if (hit.triggerTrack != Hit::noTrigger)
-    {
-        auto trigger = remapTrack(hit.triggerTrack, trackIndices);
-        hit.triggerTrack = trigger == trackNotLoaded ? Hit::noTrigger : trigger;
-    }
-
-    return hit;
-}
 } // namespace
 
 LoadedTracks loadTracks(const ProjectDocument& document, const FilePath& projectFile)
@@ -116,11 +85,5 @@ LoadedTracks loadTracks(const ProjectDocument& document, const FilePath& project
     }
 
     return loaded;
-}
-
-Vector<Hit> remapHitTracks(const Vector<Hit>& hits, Span<const int> trackIndices)
-{
-    return hits.transform([trackIndices](const Hit& hit)
-                          { return remapHit(hit, trackIndices); });
 }
 } // namespace EDrums

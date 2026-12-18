@@ -224,4 +224,15 @@ std::optional<FrameCount> findTimelineFrame(const EditList& list,
 
     return std::nullopt;
 }
+
+std::optional<FrameCount> findSourceFrame(const EditList& list,
+                                          FrameCount timelineFrame) noexcept
+{
+    auto index = list.findSegmentAt(timelineFrame);
+
+    if (index < 0)
+        return std::nullopt;
+
+    return timelineFrame + list.getSegments()[index].getSourceOffset();
+}
 } // namespace EDrums

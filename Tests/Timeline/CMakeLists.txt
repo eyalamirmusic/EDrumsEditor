@@ -1,5 +1,6 @@
 nano_add_executable(TimelineTests
         SOURCES
+        HitMarkersTests.cpp
         LaneLayoutTests.cpp
         LanePeaksTests.cpp
         RulerMarksTests.cpp

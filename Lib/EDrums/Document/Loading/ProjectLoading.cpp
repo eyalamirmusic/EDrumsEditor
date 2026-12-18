@@ -39,6 +39,19 @@ std::optional<EditList> findFittingEdit(const EditDocument& document,
 }
 } // namespace
 
+HitMap makeHitMap(const Project& project)
+{
+    auto drumTracks = Vector<DrumTrackSettings>();
+
+    for (auto& track: project.getTracks())
+        if (track.kind == TrackKind::Drum)
+            drumTracks.add({.role = track.role, .onsets = track.onsets});
+
+    return {project.getSampleRate().value_or(0.0),
+            std::move(drumTracks),
+            project.getTransientSettings()};
+}
+
 std::string describeEditReset()
 {
     return "The saved edit does not fit the drum tracks that were loaded, so they "
@@ -55,18 +68,26 @@ LoadedProject loadProject(const ProjectDocument& document,
     restoreSettings(loaded.project, document, projectFile);
 
     auto drumLength = loaded.project.getLength(TrackKind::Drum);
+    auto& drumEdit = loaded.edit;
 
     if (auto edit = findFittingEdit(document.edit, drumLength))
     {
-        loaded.edit = std::move(*edit);
+        drumEdit.edit = std::move(*edit);
+
+        if (document.unquantizedEdit)
+            drumEdit.unquantizedEdit =
+                findFittingEdit(*document.unquantizedEdit, drumLength);
     }
     else
     {
-        loaded.edit = EditList(drumLength);
+        drumEdit.edit = EditList(drumLength);
         loaded.problems.add(describeEditReset());
     }
 
-    loaded.hits = remapHitTracks(fromDocument(document.hits), tracks.trackIndices);
+    drumEdit.hits = makeHitMap(loaded.project);
+    loaded.hitsWereDetected = document.hits.detected;
+    restoreHitEdits(drumEdit.hits, document.hits, tracks.trackIndices);
+
     return loaded;
 }
 } // namespace EDrums

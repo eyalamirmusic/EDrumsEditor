@@ -27,10 +27,4 @@ struct LoadedTracks
 // thread only.
 LoadedTracks loadTracks(const ProjectDocument& document,
                         const FilePath& projectFile);
-
-// The hits with each onset's track and each trigger track renumbered through
-// `trackIndices` (as LoadedTracks has them). Onsets on tracks that were not
-// loaded are dropped, and a hit whose trigger track was not loaded keeps its
-// position with no trigger, as a hit placed by hand.
-Vector<Hit> remapHitTracks(const Vector<Hit>& hits, Span<const int> trackIndices);
 } // namespace EDrums

@@ -19,6 +19,7 @@ StemSource toStemSource(const Track& track)
 Session::Session(AudioOutput outputToUse)
     : output(outputToUse)
 {
+    wireAnalyser();
 }
 
 Vector<std::string> Session::importWavs(Span<const FilePath> files, TrackKind kind)
@@ -55,12 +56,18 @@ void Session::setTrackRole(int index, DrumRole role)
 {
     project.setTrackRole(index, role);
     markChanged();
+
+    if (haveDetectedHits())
+        detectHits();
 }
 
 void Session::setTrackOnsetSettings(int index, const OnsetSettings& settings)
 {
     project.setTrackOnsetSettings(index, settings);
     markChanged();
+
+    if (haveDetectedHits() && index < getHitMap().getNumTracks())
+        analyser.redetectTrack(index, getTrackToAnalyse(index));
 }
 
 void Session::setTempoMap(TempoMap tempoMap, std::optional<FilePath> midiFile)
@@ -91,14 +98,19 @@ void Session::open(LoadedProject loaded, std::optional<FilePath> file)
     stop();
 
     project = std::move(loaded.project);
-    hits = std::move(loaded.hits);
-    edits.reset(std::move(loaded.edit));
+    restartHistory(std::move(loaded.edit));
     projectFile = std::move(file);
     unsavedChanges = false;
 
     startAudioIfNeeded();
     updatePlayer();
     returnToStart();
+
+    if (loaded.hitsWereDetected)
+    {
+        detectHits();
+        isRestoringHits = true;
+    }
 }
 
 OpenResult Session::loadProject(const FilePath& file)
@@ -117,7 +129,7 @@ OpenResult Session::loadProject(const FilePath& file)
 
 SaveResult Session::saveProject(const FilePath& file)
 {
-    auto document = toDocument(project, getEditList(), hits, file);
+    auto document = toDocument(project, getDrumEdit(), file);
     auto result = saveProjectFile(document, file);
 
     if (result.succeeded())
@@ -182,16 +194,31 @@ FrameCount Session::getPosition() const noexcept
 
 bool Session::applyEdit(EditList list, std::string description)
 {
-    auto& current = getEditList();
-
-    if (!isValid(list) || list.getSourceLength() != current.getSourceLength()
-        || list == current)
+    if (!canReplaceEdit(list))
         return false;
 
-    edits.push(std::move(list), std::move(description));
-    sendEditToPlayer();
-    markChanged();
+    commit({.edit = std::move(list), .hits = getHitMap()}, std::move(description));
     return true;
+}
+
+bool Session::canReplaceEdit(const EditList& list) const noexcept
+{
+    auto& current = getEditList();
+
+    return isValid(list) && list.getSourceLength() == current.getSourceLength()
+           && list != current;
+}
+
+void Session::commit(DrumEdit drumEdit, std::string description)
+{
+    auto editChanged = drumEdit.edit != getEditList();
+
+    history.push(std::move(drumEdit), std::move(description));
+    isRestoringHits = false;
+    markChanged();
+
+    if (editChanged)
+        sendEditToPlayer();
 }
 
 template <typename Change>
@@ -231,28 +258,43 @@ bool Session::removeSegment(int index)
 
 bool Session::undo()
 {
-    if (!edits.undo())
-        return false;
-
-    sendEditToPlayer();
-    markChanged();
-    return true;
+    return stepThroughHistory([this] { return history.undo(); });
 }
 
 bool Session::redo()
 {
-    if (!edits.redo())
+    return stepThroughHistory([this] { return history.redo(); });
+}
+
+template <typename Step>
+bool Session::stepThroughHistory(Step&& step)
+{
+    auto editBefore = getEditList();
+
+    if (!step())
         return false;
 
-    sendEditToPlayer();
+    isRestoringHits = false;
     markChanged();
+
+    if (getEditList() != editBefore)
+        sendEditToPlayer();
+
     return true;
+}
+
+void Session::restartHistory(DrumEdit start)
+{
+    analyser.cancel();
+    isRestoringHits = false;
+    history.reset(std::move(start));
 }
 
 void Session::restartEditIfDrumsChanged(int numDrumTracksBefore)
 {
     if (project.getNumTracks(TrackKind::Drum) != numDrumTracksBefore)
-        edits.reset(EditList(project.getLength(TrackKind::Drum)));
+        restartHistory({.edit = EditList(project.getLength(TrackKind::Drum)),
+                        .hits = makeHitMap(project)});
 }
 
 void Session::updatePlayer()

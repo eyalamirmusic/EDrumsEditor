@@ -17,6 +17,10 @@ public:
 
     std::function<void(int trackIndex, const ChannelSettings&)> onMixChange =
         [](int, const ChannelSettings&) {};
+    std::function<void(int trackIndex, DrumRole)> onRoleChange = [](int,
+                                                                    DrumRole) {};
+    std::function<void(int trackIndex, const OnsetSettings&)> onOnsetSettingsChange =
+        [](int, const OnsetSettings&) {};
 
     void resized() override;
 

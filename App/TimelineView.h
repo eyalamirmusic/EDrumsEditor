@@ -31,11 +31,24 @@ public:
     void
         setTracks(const Vector<Track>& tracks, FrameCount length, double sampleRate);
     void setTempoMap(const TempoMap& newTempoMap);
-    void setDivision(GridDivision newDivision);
+    void setGridSettings(const GridSettings& newGridSettings);
+    void setSnapToGrid(bool shouldSnap) { lanes.setSnapToGrid(shouldSnap); }
 
     // The drum group's edit, and how long the timeline runs with it.
     void setEdit(const EditList& edit, FrameCount length);
     int getSelectedSegment() const noexcept { return lanes.getSelectedSegment(); }
+
+    // The hits marked on the drum lanes, and quantize's preview and warnings.
+    void setHits(const Vector<Hit>& hits) { lanes.setHits(hits); }
+    void setQuantizePreview(const Vector<HitQuantizePreview>& preview)
+    {
+        lanes.setQuantizePreview(preview);
+    }
+    void setQuantizeWarnings(const Vector<QuantizeWarning>& warnings)
+    {
+        lanes.setQuantizeWarnings(warnings);
+    }
+    int getSelectedHit() const noexcept { return lanes.getSelectedHit(); }
 
     void setPlayhead(FrameCount position, bool isPlaying);
 
@@ -49,6 +62,14 @@ public:
         [](const EditList&, const std::string&) {};
     std::function<void(int trackIndex, const ChannelSettings&)> onMixChange =
         [](int, const ChannelSettings&) {};
+    std::function<void(int trackIndex, DrumRole)> onRoleChange = [](int,
+                                                                    DrumRole) {};
+    std::function<void(int trackIndex, const OnsetSettings&)> onOnsetSettingsChange =
+        [](int, const OnsetSettings&) {};
+    std::function<void(FrameCount sourcePosition)> onAddHit = [](FrameCount) {};
+    std::function<void(int hit, FrameCount offset)> onNudgeHit = [](int,
+                                                                    FrameCount) {};
+    std::function<void(int hit, int track)> onSetTriggerTrack = [](int, int) {};
 
     void paint(UI::Graphics& g) override;
     void resized() override;
@@ -67,7 +88,7 @@ private:
     TimeAxis axis;
     LaneLayout layout;
     TempoMap tempoMap;
-    GridDivision division = defaultGridDivision;
+    GridSettings gridSettings;
     double sampleRate = 48000.0;
     FrameCount playhead = 0;
 

@@ -38,6 +38,45 @@ EditList applyDrag(const SegmentDrag& drag, FrameCount frame)
     return edit;
 }
 
+namespace
+{
+std::optional<FrameCount> getSnappedPosition(const Segment& segment,
+                                             SegmentPart part) noexcept
+{
+    switch (part)
+    {
+        case SegmentPart::Body:
+        case SegmentPart::StartEdge:
+            return segment.timelineStart;
+        case SegmentPart::EndEdge:
+            return segment.getTimelineEnd();
+        case SegmentPart::FadeIn:
+        case SegmentPart::FadeOut:
+        case SegmentPart::None:
+            break;
+    }
+
+    return {};
+}
+} // namespace
+
+FrameCount snapDragFrame(const SegmentDrag& drag, FrameCount frame, const Grid& grid)
+{
+    if (!drag.original.isValidIndex(drag.hit.segment))
+        return frame;
+
+    auto& segment = drag.original.getSegments()[drag.hit.segment];
+    auto position = getSnappedPosition(segment, drag.hit.part);
+
+    if (!position)
+        return frame;
+
+    auto moved = *position + frame - drag.pressFrame;
+    auto line = grid.getNearestLine(std::max(moved, FrameCount {0}));
+
+    return drag.pressFrame + line.position - *position;
+}
+
 int findDraggedSegment(const SegmentDrag& drag, const EditList& result)
 {
     if (!drag.original.isValidIndex(drag.hit.segment))

@@ -23,9 +23,19 @@ TimelineView::TimelineView()
     lanes.onSplit = [this](FrameCount frame) { onSplit(frame); };
     lanes.onEdit = [this](const EditList& edit, const std::string& description)
     { onEdit(edit, description); };
+    lanes.onAddHit = [this](FrameCount position) { onAddHit(position); };
+    lanes.onNudgeHit = [this](int hit, FrameCount offset)
+    { onNudgeHit(hit, offset); };
+    lanes.onSetTriggerTrack = [this](int hit, int track)
+    { onSetTriggerTrack(hit, track); };
 
     trackList.onMixChange = [this](int trackIndex, const ChannelSettings& mix)
     { onMixChange(trackIndex, mix); };
+    trackList.onRoleChange = [this](int trackIndex, DrumRole role)
+    { onRoleChange(trackIndex, role); };
+    trackList.onOnsetSettingsChange =
+        [this](int trackIndex, const OnsetSettings& onsets)
+    { onOnsetSettingsChange(trackIndex, onsets); };
 
     trackList.setRowHeight(layout.getLaneHeight());
     headers.addAndMakeVisible(trackList);
@@ -61,9 +71,9 @@ void TimelineView::setTempoMap(const TempoMap& newTempoMap)
     updateGrid();
 }
 
-void TimelineView::setDivision(GridDivision newDivision)
+void TimelineView::setGridSettings(const GridSettings& newGridSettings)
 {
-    division = newDivision;
+    gridSettings = newGridSettings;
     updateGrid();
 }
 
@@ -76,7 +86,7 @@ void TimelineView::setEdit(const EditList& edit, FrameCount length)
 
 void TimelineView::updateGrid()
 {
-    auto grid = Grid(tempoMap, sampleRate, division);
+    auto grid = Grid(tempoMap, sampleRate, gridSettings);
 
     ruler.setGrid(grid);
     lanes.setGrid(grid);

@@ -6,6 +6,7 @@ constexpr auto margin = 12.f;
 constexpr auto gap = 8.f;
 constexpr auto dropZoneHeight = 44.f;
 constexpr auto progressWidth = 320.f;
+constexpr auto defaultSampleRate = 48000.0;
 constexpr auto appName = "EDrums Editor";
 
 namespace
@@ -25,10 +26,14 @@ MainView::MainView(Session& sessionToUse)
     : session(sessionToUse)
 {
     wireControls();
+    wireTimeline();
+    wireGroove();
     wireExporter();
+    showGrooveSettings();
     setWantsKeyboardFocus(true);
 
-    addChildren({transport, progress, tempoBar, drumDrop, guideDrop, timeline});
+    addChildren({transport, tempoBar, drumDrop, guideDrop, groove, timeline});
+    addChildComponent(progress);
 }
 
 void MainView::wireControls()
@@ -44,16 +49,71 @@ void MainView::wireControls()
     { changeTempoMap(tempoMap, midiFile); };
 
     tempoBar.onDivisionChange = [this](GridDivision division)
-    { changeDivision(division); };
+    {
+        auto grid = session.getProject().getGridSettings();
+        grid.division = division;
+        changeGridSettings(grid);
+    };
+}
 
+void MainView::wireTimeline()
+{
     timeline.onSeek = [this](FrameCount position) { seek(position); };
     timeline.onSplit = [this](FrameCount position)
     { editIf(session.splitAt(position)); };
     timeline.onEdit = [this](const EditList& edit, const std::string& description)
     { editIf(session.applyEdit(edit, description)); };
 
+    timeline.onAddHit = [this](FrameCount position)
+    { editIf(session.addHit(position)); };
+    timeline.onNudgeHit = [this](int hit, FrameCount offset)
+    { editIf(session.nudgeHit(hit, offset)); };
+    timeline.onSetTriggerTrack = [this](int hit, int track)
+    { editIf(session.setTriggerTrack(hit, track)); };
+
     timeline.onMixChange = [this](int trackIndex, const ChannelSettings& mix)
     { session.setTrackMix(trackIndex, mix); };
+    timeline.onRoleChange = [this](int trackIndex, DrumRole role)
+    { session.setTrackRole(trackIndex, role); };
+    timeline.onOnsetSettingsChange =
+        [this](int trackIndex, const OnsetSettings& onsets)
+    { session.setTrackOnsetSettings(trackIndex, onsets); };
+}
+
+void MainView::wireGroove()
+{
+    groove.onDetectHits = [this] { detectHits(); };
+    groove.onCancelDetection = [this]
+    {
+        session.cancelHitDetection();
+        groove.showDetecting(false);
+        showEdit();
+    };
+
+    groove.onSnapChange = [this](bool shouldSnap)
+    { timeline.setSnapToGrid(shouldSnap); };
+
+    groove.onSettingsChange = [this](const QuantizeSettings& settings)
+    { changeQuantizeSettings(settings); };
+
+    groove.onSwingChange = [this](double swing)
+    {
+        auto grid = session.getProject().getGridSettings();
+        grid.swing = swing;
+        changeGridSettings(grid);
+    };
+
+    groove.onPreviewChange = [this](bool) { showQuantizePreview(); };
+    groove.onQuantize = [this] { quantize(); };
+
+    session.onHitDetectionProgress = [this](double fraction)
+    { groove.showDetectionProgress(fraction); };
+
+    session.onHitsDetected = [this]
+    {
+        groove.showDetecting(false);
+        showEdit();
+    };
 }
 
 void MainView::wireExporter()
@@ -86,6 +146,7 @@ void MainView::openLaunchFiles(const LaunchFiles& files)
 void MainView::refresh()
 {
     transport.refresh();
+    groove.showDetecting(session.isDetectingHits());
     timeline.setPlayhead(session.getPosition(), session.isPlaying());
     updateTitle();
 }
@@ -131,13 +192,44 @@ void MainView::changeTempoMap(const TempoMap& tempoMap,
     timeline.setTempoMap(tempoMap);
 }
 
-void MainView::changeDivision(GridDivision division)
+void MainView::changeGridSettings(const GridSettings& grid)
 {
-    auto grid = session.getProject().getGridSettings();
-    grid.division = division;
-
     session.setGridSettings(grid);
-    timeline.setDivision(division);
+    timeline.setGridSettings(grid);
+    showQuantizePreview();
+}
+
+void MainView::changeQuantizeSettings(const QuantizeSettings& settings)
+{
+    session.setQuantizeSettings(settings);
+    showQuantizePreview();
+}
+
+void MainView::showQuantizePreview()
+{
+    if (groove.isPreviewing())
+        timeline.setQuantizePreview(session.previewQuantize());
+    else
+        timeline.setQuantizePreview({});
+}
+
+bool MainView::canDetectHits() const noexcept
+{
+    return session.getProject().getNumTracks(TrackKind::Drum) > 0;
+}
+
+void MainView::detectHits()
+{
+    if (!canDetectHits())
+        return;
+
+    session.detectHits();
+    groove.showDetecting(true);
+}
+
+void MainView::quantize()
+{
+    editIf(session.quantize());
 }
 
 void MainView::seek(FrameCount position)
@@ -267,7 +359,7 @@ void MainView::showProject()
     tempoBar.showTempoMap(project.getTempoMap(), project.getTempoMidiFile());
     tempoBar.showDivision(project.getGridSettings().division);
     timeline.setTempoMap(project.getTempoMap());
-    timeline.setDivision(project.getGridSettings().division);
+    timeline.setGridSettings(project.getGridSettings());
 
     showTracks();
     timeline.zoomToFit();
@@ -281,12 +373,26 @@ void MainView::showTracks()
     timeline.setTracks(project.getTracks(),
                        session.getLength(),
                        project.getSampleRate().value_or(0.0));
+    showGrooveSettings();
     showEdit();
+}
+
+void MainView::showGrooveSettings()
+{
+    auto& project = session.getProject();
+
+    groove.showSettings(project.getQuantizeSettings(),
+                        project.getGridSettings().swing,
+                        project.getSampleRate().value_or(defaultSampleRate));
 }
 
 void MainView::showEdit()
 {
     timeline.setEdit(session.getEditList(), session.getLength());
+    timeline.setHits(session.getHits());
+    timeline.setQuantizeWarnings(session.getQuantizeWarnings());
+    groove.showHits(session.getHits().size(), session.getQuantizeWarnings());
+    showQuantizePreview();
 }
 
 void MainView::editIf(bool changed)
@@ -300,9 +406,12 @@ void MainView::splitAtPlayhead()
     editIf(session.splitAtPlayhead());
 }
 
-void MainView::deleteSelectedSegment()
+void MainView::deleteSelection()
 {
-    editIf(session.removeSegment(timeline.getSelectedSegment()));
+    if (auto hit = timeline.getSelectedHit(); hit >= 0)
+        editIf(session.removeHit(hit));
+    else
+        editIf(session.removeSegment(timeline.getSelectedSegment()));
 }
 
 void MainView::undo()
@@ -337,6 +446,9 @@ void MainView::resized()
     guideDrop.setBounds(dropRow.removeFromRight(dropWidth));
     area.removeFromTop(gap);
 
+    groove.setBounds(area.removeFromTop(QuantizePanel::preferredHeight));
+    area.removeFromTop(gap);
+
     timeline.setBounds(area);
 }
 
@@ -356,7 +468,7 @@ bool MainView::keyDown(const UI::KeyEvent& event)
             return true;
         case UI::KeyCode::Delete:
         case UI::KeyCode::ForwardDelete:
-            deleteSelectedSegment();
+            deleteSelection();
             return true;
         default:
             return timeline.keyDown(event);

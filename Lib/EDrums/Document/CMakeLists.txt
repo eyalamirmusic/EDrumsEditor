@@ -7,10 +7,11 @@ edrums_add_module(Document
         Loading/ProjectLoading.cpp
         Loading/TrackLoading.cpp
         Model/EditDocument.cpp
+        Model/HitEditsDocument.cpp
         Model/ProjectConversion.cpp
         Model/QuantizeDocument.cpp
         Model/TimingDocument.cpp
         Model/TrackDocument.cpp
         Model/TransientDocument.cpp
         PUBLIC edrums-project edrums-edit edrums-timing edrums-transients
-        edrums-quantize)
+        edrums-quantize edrums-groove)

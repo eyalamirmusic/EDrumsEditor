@@ -183,26 +183,23 @@ auto tGuideOrder = test("TrackLoading/indicesFollowTheProjectsTrackOrder") = []
     check(loaded.project.getTracks()[0].kind == TrackKind::Drum);
 };
 
-auto tRemapHits = test("TrackLoading/hitsFollowTheirTracksAndLoseMissingOnes") = []
+auto tLoadsHitEdits =
+    test("TrackLoading/loadProjectRestoresHitEditsForTheDrumTracks") = []
 {
-    auto onsetOn = [](int track)
-    { return HitOnset {.track = track, .onset = {.position = 100}}; };
+    auto folder = ProjectFolder();
+    folder.addWav("kick.wav", 48000.0);
 
-    auto hits = Vector<Hit> {
-        {.onsets = {onsetOn(0), onsetOn(1), onsetOn(2)}, .triggerTrack = 2},
-        {.onsets = {onsetOn(0)}, .triggerTrack = 0, .position = 300},
-    };
+    auto document = ProjectDocument();
+    document.tracks.add(makeTrack(folder, "kick.wav", TrackKind::Drum));
+    document.hits = {.detected = true, .addedHits = {32}};
 
-    auto trackIndices = Vector<int> {trackNotLoaded, 0, 1};
+    auto loaded = loadProject(document, folder.getProjectFile());
 
-    auto remapped = remapHitTracks(hits, trackIndices);
+    auto& hits = loaded.edit.hits;
 
-    check(remapped[0].onsets.size() == 2);
-    check(remapped[0].onsets[0].track == 0);
-    check(remapped[0].onsets[1].track == 1);
-    check(remapped[0].triggerTrack == 1);
-    check(remapped[1].onsets.empty());
-    check(remapped[1].triggerTrack == Hit::noTrigger);
-    check(remapped[1].position == 300);
+    check(loaded.hitsWereDetected);
+    check(hits.getNumTracks() == 1);
+    check(hits.getAddedHits() == Vector<FrameCount> {32});
+    check(hits.getHits().size() == 1);
 };
 } // namespace TrackLoadingTests

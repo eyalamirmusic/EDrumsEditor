@@ -50,8 +50,28 @@ Graphics::Menu makeEditMenu(MainView& view)
     menu.addSeparator();
     menu.add(MenuItem::withAction("Split at Playhead (S)",
                                   [&view] { view.splitAtPlayhead(); }));
-    menu.add(MenuItem::withAction("Delete Segment (Delete)",
-                                  [&view] { view.deleteSelectedSegment(); }));
+    menu.add(MenuItem::withAction("Delete Hit or Segment (Delete)",
+                                  [&view] { view.deleteSelection(); }));
+
+    return menu;
+}
+
+Graphics::Menu makeGrooveMenu(MainView& view)
+{
+    using Graphics::MenuItem;
+
+    auto menu = Graphics::Menu("Groove");
+
+    menu.add(MenuItem::withAction(
+        "Detect Hits",
+        [&view] { view.detectHits(); },
+        Graphics::commandKey("d"),
+        [&view] { return view.canDetectHits(); }));
+    menu.add(MenuItem::withAction(
+        "Quantize",
+        [&view] { view.quantize(); },
+        Graphics::commandKey("u"),
+        [&view] { return view.canQuantize(); }));
 
     return menu;
 }
@@ -82,6 +102,7 @@ Graphics::MenuBar makeMenuBar(MainView& view)
     bar.add(Graphics::standardApplicationMenu("EDrums Editor"));
     bar.add(makeFileMenu(view));
     bar.add(makeEditMenu(view));
+    bar.add(makeGrooveMenu(view));
     bar.add(makeViewMenu(view.getTimeline()));
 
     return bar;

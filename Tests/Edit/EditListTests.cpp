@@ -350,4 +350,16 @@ auto tValueType = test("EditList/copiesAsAnIndependentSnapshot") = []
     check(snapshot.getNumSegments() == 1);
     check(snapshot != list);
 };
+
+auto tSourceFrame = test("EditList/findsTheSourceFramePlayedAtATimelineFrame") = []
+{
+    auto list = EditList(1000);
+    list.split(400);
+    list.moveSegment(1, 100);
+
+    check(findSourceFrame(list, 50) == FrameCount {50});
+    check(findSourceFrame(list, 550) == FrameCount {450});
+    check(!findSourceFrame(list, 450).has_value());
+    check(!findSourceFrame(list, 1100).has_value());
+};
 } // namespace EditListTests

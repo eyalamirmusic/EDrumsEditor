@@ -2,6 +2,8 @@
 
 #include "SegmentHitTest.h"
 
+#include <EDrums/Timing/Grid.h>
+
 #include <string>
 
 namespace EDrums
@@ -20,6 +22,12 @@ struct SegmentDrag
 // The edit with the drag applied for a pointer now at `frame`. The original
 // unchanged when the drag hit nothing.
 EditList applyDrag(const SegmentDrag& drag, FrameCount frame);
+
+// The pointer frame that puts what the drag moves on the grid line nearest to
+// where `frame` would put it: a moved segment's start, or the trimmed edge.
+// Fades are not snapped, so their drags keep `frame`.
+FrameCount
+    snapDragFrame(const SegmentDrag& drag, FrameCount frame, const Grid& grid);
 
 // Where the dragged segment is in the edit the drag gave, which a move may have
 // re-sorted: -1 when it is not there.

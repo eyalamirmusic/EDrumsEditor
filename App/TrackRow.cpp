@@ -15,6 +15,8 @@ constexpr auto maxLineHeight = 24.f;
 constexpr auto kindWidth = 48.f;
 constexpr auto buttonWidth = 28.f;
 constexpr auto gainTextWidth = 58.f;
+constexpr auto roleWidth = 96.f;
+constexpr auto sensitivityLabelWidth = 40.f;
 
 float gainDecibelsToFader(float decibels)
 {
@@ -27,24 +29,62 @@ float faderToGainDecibels(float faderValue)
     return minGainDecibels + faderValue * (maxGainDecibels - minGainDecibels);
 }
 
-TrackRow::TrackRow(const Track& track)
+const Vector<DrumRole>& getDrumRoles()
+{
+    static const auto roles = Vector<DrumRole> {DrumRole::Kick,
+                                                DrumRole::Snare,
+                                                DrumRole::Tom,
+                                                DrumRole::HiHat,
+                                                DrumRole::Other,
+                                                DrumRole::Overhead,
+                                                DrumRole::Room};
+    return roles;
+}
+
+int getDrumRoleIndex(DrumRole drumRole)
+{
+    auto& roles = getDrumRoles();
+    return (int) (std::ranges::find(roles, drumRole) - roles.begin());
+}
+
+TrackRow::TrackRow(const Track& track, int trackIndex)
     : mix(track.mix)
+    , onsets(track.onsets)
     , trackKind(track.kind)
+    , index(trackIndex)
     , kind(getKindName(track.kind))
     , name(track.name)
 {
     kind.setThemeColour(UI::ThemeKeys::dimText);
     kind.setJustification(UI::Justification::Right);
     gainText.setJustification(UI::Justification::Right);
+    sensitivityLabel.setThemeColour(UI::ThemeKeys::dimText);
+    sensitivityText.setJustification(UI::Justification::Right);
 
     mute.setToggleable(true);
     solo.setToggleable(true);
     gain.setDefaultValue(gainDecibelsToFader(0.f));
+    sensitivity.setDefaultValue(OnsetSettings().sensitivity);
+
+    fillRoles();
+    role.setSelectedIndex(getDrumRoleIndex(track.role));
 
     wireControls();
     showMix();
+    showSensitivity();
 
-    addChildren({kind, name, mute, solo, gain, gainText});
+    addChildren({name, mute, solo, gain, gainText});
+
+    if (trackKind == TrackKind::Drum)
+        addChildren({role, sensitivityLabel, sensitivity, sensitivityText});
+    else
+        addChildren({kind});
+}
+
+void TrackRow::fillRoles()
+{
+    for (auto drumRole: getDrumRoles())
+        role.addItem(getRoleName(drumRole));
 }
 
 void TrackRow::wireControls()
@@ -60,6 +100,16 @@ void TrackRow::wireControls()
         changeMix([value](ChannelSettings& m)
                   { m.gainDecibels = faderToGainDecibels(value); });
     };
+
+    role.onChange = [this](int choice) { onRoleChange(getDrumRoles()[choice]); };
+
+    sensitivity.onValueChange = [this](float value)
+    {
+        onsets.sensitivity = value;
+        showSensitivity();
+    };
+
+    sensitivity.onDragEnd = [this] { onOnsetSettingsChange(onsets); };
 }
 
 void TrackRow::showMix()
@@ -68,6 +118,13 @@ void TrackRow::showMix()
     solo.setToggleState(mix.soloed);
     gain.setValue(gainDecibelsToFader(mix.gainDecibels));
     gainText.setText(Strings::format("{:.1f} dB", mix.gainDecibels));
+}
+
+void TrackRow::showSensitivity()
+{
+    sensitivity.setValue(onsets.sensitivity);
+    sensitivityText.setText(
+        Strings::format("{:.0f}%", (double) onsets.sensitivity * 100.0));
 }
 
 void TrackRow::changeMix(const std::function<void(ChannelSettings&)>& change)
@@ -84,7 +141,9 @@ void TrackRow::paint(UI::Graphics& g)
     g.setColour(getHostTheme().get(UI::ThemeKeys::panel));
     g.fillRect(area);
 
-    g.setColour(TimelineColours::getWaveform(trackKind));
+    g.setColour(trackKind == TrackKind::Drum
+                    ? TimelineColours::getTriggerTrack(index)
+                    : TimelineColours::getWaveform(trackKind));
     g.fillRect(area.fromLeft(stripeWidth));
 
     g.setColour(TimelineColours::getLaneSeparator());
@@ -96,19 +155,29 @@ void TrackRow::resized()
     auto area = getLocalBounds().inset(gap, rowPadding);
     area.removeFromLeft(stripeWidth);
 
-    auto lineHeight = std::min(area.h / 2.f, maxLineHeight);
+    auto lineHeight = std::min(area.h / 3.f, maxLineHeight);
     auto top = area.removeFromTop(lineHeight);
-    auto bottom = area.removeFromBottom(lineHeight);
+    auto middle = area.removeFromTop(lineHeight);
+    auto bottom = area.removeFromTop(lineHeight);
 
-    kind.setBounds(top.removeFromRight(kindWidth));
+    if (trackKind == TrackKind::Drum)
+        role.setBounds(top.removeFromRight(roleWidth));
+    else
+        kind.setBounds(top.removeFromRight(kindWidth));
+
     name.setBounds(top);
 
-    mute.setBounds(bottom.removeFromLeft(buttonWidth));
-    bottom.removeFromLeft(gap);
-    solo.setBounds(bottom.removeFromLeft(buttonWidth));
-    bottom.removeFromLeft(gap);
-    gainText.setBounds(bottom.removeFromRight(gainTextWidth));
+    mute.setBounds(middle.removeFromLeft(buttonWidth));
+    middle.removeFromLeft(gap);
+    solo.setBounds(middle.removeFromLeft(buttonWidth));
+    middle.removeFromLeft(gap);
+    gainText.setBounds(middle.removeFromRight(gainTextWidth));
+    middle.removeFromRight(gap);
+    gain.setBounds(middle);
+
+    sensitivityLabel.setBounds(bottom.removeFromLeft(sensitivityLabelWidth));
+    sensitivityText.setBounds(bottom.removeFromRight(gainTextWidth));
     bottom.removeFromRight(gap);
-    gain.setBounds(bottom);
+    sensitivity.setBounds(bottom);
 }
 } // namespace EDrums::App
