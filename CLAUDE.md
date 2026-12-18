@@ -28,6 +28,11 @@ MakeASound and EDrumsEditor from sibling checkouts. **Configure from the
 workspace root, never from this directory**: configuring here fetches eacp and
 MakeASound from GitHub instead of using the local checkouts.
 
+Miro (JSON reflection) is a workspace sibling too, `Miro` on `main`, set with
+`CPM_Miro_SOURCE`. EDrumsEditor has no Find module for it: eacp and MakeASound
+each fetch it under CPM name `Miro`, `eacp-core` links it publicly, and the
+override makes both use the one checkout.
+
 ```bash
 cd ~/Code/EDrumsWorkspace
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
@@ -136,6 +141,18 @@ CMake/                 Find modules (CPM), EDrumsTargetSetup.cmake
   its `QuantizeWarning`s (double hit, fill too long, hit too close). Segment
   cutting and tail moves reuse `getHeadUpTo`, `getTailFrom` and
   `withTimelineEnd` from `Edit/Model/Segment.h`.
+- **Document** (on `Project`, `Edit`, `Timing`, `Transients`): the project
+  file, `.edrums` JSON written with Miro. `Model/` holds the reflected
+  `ProjectDocument` (`version`, sample rate, tracks, edit, tempo, grid,
+  transient settings, hits, a raw `quantize` placeholder), kept apart from the
+  runtime types; each area converts with overloaded `toDocument` /
+  `fromDocument` (the edit through `EditList::fromSegments`). `Files/`:
+  `FileReference` (each WAV relative to the project file and absolute, resolved
+  relative first) and `ProjectFile` (`saveProjectFile`, atomic;
+  `loadProjectFile` / `parseProjectDocument`, errors as values, refusing a newer
+  `currentDocumentVersion`). `Loading/TrackLoading` (`loadTracks` into a
+  `Project`, reporting missing files and rate mismatches with Project's
+  message; `remapHitTracks` for tracks that did not load).
 
 Where later milestones go: the timeline and export each get their own module;
 a quantize result reaches the player as one undo step through
