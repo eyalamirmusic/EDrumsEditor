@@ -4,4 +4,5 @@ nano_add_executable(AudioTests
         ChannelSettingsTests.cpp
         MultitrackPlayerTests.cpp
         SourceRenderingTests.cpp
+        TransportFadeTests.cpp
         TARGETS edrums-audio edrums-test-support)

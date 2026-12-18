@@ -1,5 +1,7 @@
 #include "Project.h"
 
+#include <algorithm>
+
 namespace EDrums
 {
 namespace
@@ -58,7 +60,8 @@ SourceList Project::getSources() const
     auto sources = SourceList();
 
     for (auto& track: tracks)
-        sources.add(track.audio);
+        sources.add(
+            {.audio = track.audio, .followsEdit = track.kind == TrackKind::Drum});
 
     return sources;
 }
@@ -66,6 +69,28 @@ SourceList Project::getSources() const
 FrameCount Project::getLength() const
 {
     return getLongestLength(getSources());
+}
+
+int Project::getNumTracks(TrackKind kind) const noexcept
+{
+    auto count = 0;
+
+    for (auto& track: tracks)
+        if (track.kind == kind)
+            ++count;
+
+    return count;
+}
+
+FrameCount Project::getLength(TrackKind kind) const noexcept
+{
+    auto longest = FrameCount {0};
+
+    for (auto& track: tracks)
+        if (track.kind == kind && track.audio != nullptr)
+            longest = std::max(longest, (FrameCount) track.audio->getNumFrames());
+
+    return longest;
 }
 
 int Project::getInsertionIndex(TrackKind kind) const noexcept

@@ -34,15 +34,18 @@ public:
 
     const Vector<Track>& getTracks() const noexcept { return tracks; }
     int getNumTracks() const noexcept { return tracks.size(); }
+    int getNumTracks(TrackKind kind) const noexcept;
     bool isEmpty() const noexcept { return tracks.empty(); }
 
     void setTrackMix(int index, const ChannelSettings& mix);
 
-    // Every track's audio, in track order: the player's channels.
+    // Every track's audio, in track order: the player's channels. Drum tracks
+    // follow the edit; guide tracks play as recorded.
     SourceList getSources() const;
 
-    // The longest track, in frames.
+    // The longest track as recorded, in frames: of every track, or of one kind.
     FrameCount getLength() const;
+    FrameCount getLength(TrackKind kind) const noexcept;
 
 private:
     int getInsertionIndex(TrackKind kind) const noexcept;

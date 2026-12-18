@@ -10,52 +10,24 @@ int getSourceChannelFor(int outputChannel, int numSourceChannels) noexcept
     return outputChannel < numSourceChannels ? outputChannel : -1;
 }
 
-namespace
-{
-bool hasAudioAt(const MS::Buffer& source, FrameCount frame) noexcept
-{
-    return frame >= 0 && frame < source.getNumSamples();
-}
-
 bool isSilent(const MS::Smoother& gain) noexcept
 {
     return !gain.isSmoothing() && gain.getCurrent() == 0.f;
 }
 
-void addFrame(const MS::Buffer& source,
-              FrameCount sourceFrame,
-              MS::Buffer& output,
-              int outputFrame,
-              float gain) noexcept
+void fillGains(MS::Smoother& gain,
+               Span<const float> envelope,
+               Span<float> gains) noexcept
 {
-    for (auto channel = 0; channel < output.getNumChannels(); ++channel)
-    {
-        auto sourceChannel = getSourceChannelFor(channel, source.getNumChannels());
-
-        if (sourceChannel < 0)
-            continue;
-
-        auto sample = source.getChannel(sourceChannel)[(std::size_t) sourceFrame];
-        output.getChannel(channel)[(std::size_t) outputFrame] += sample * gain;
-    }
+    for (auto frame = 0; frame < gains.size(); ++frame)
+        gains[frame] = gain.next() * envelope[frame];
 }
-} // namespace
 
-void addSourceToOutput(const MS::Buffer& source,
-                       FrameCount start,
-                       MS::Buffer& output,
-                       MS::Smoother& gain) noexcept
+void addWithGains(Span<const float> audio,
+                  Span<const float> gains,
+                  Span<float> output) noexcept
 {
-    if (isSilent(gain))
-        return;
-
-    for (auto frame = 0; frame < output.getNumSamples(); ++frame)
-    {
-        auto frameGain = gain.next();
-        auto sourceFrame = start + frame;
-
-        if (hasAudioAt(source, sourceFrame))
-            addFrame(source, sourceFrame, output, frame, frameGain);
-    }
+    for (auto frame = 0; frame < output.size(); ++frame)
+        output[frame] += audio[frame] * gains[frame];
 }
 } // namespace EDrums

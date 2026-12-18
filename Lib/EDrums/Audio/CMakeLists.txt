@@ -3,6 +3,7 @@ edrums_add_module(Audio
         AudioFile/AudioFile.cpp
         Engine/AudioEngine.cpp
         Engine/MultitrackPlayer.cpp
+        Engine/TransportFade.cpp
         Mixing/ChannelSettings.cpp
         Mixing/SourceRendering.cpp
-        PUBLIC edrums-core)
+        PUBLIC edrums-edit)

@@ -53,5 +53,7 @@ void AudioEngine::poll()
 {
     if (engine.takeRestartRequest())
         engine.restart();
+
+    player.sendPendingCommands();
 }
 } // namespace EDrums

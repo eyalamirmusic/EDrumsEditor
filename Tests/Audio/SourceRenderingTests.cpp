@@ -1,11 +1,9 @@
 #include <EDrums/Audio/Audio.h>
-#include <TestSupport/TestAudio.h>
 
 #include <NanoTest/NanoTest.h>
 
 using namespace nano;
 using namespace EDrums;
-using namespace EDrums::Testing;
 
 namespace SourceRenderingTests
 {
@@ -14,11 +12,6 @@ MS::Smoother makeSteadyGain(float gain)
     auto smoother = MS::Smoother();
     smoother.reset(gain);
     return smoother;
-}
-
-float sampleAt(const MS::Buffer& buffer, int channel, int frame)
-{
-    return buffer.getChannel(channel)[(std::size_t) frame];
 }
 
 auto tMapsChannels =
@@ -30,40 +23,41 @@ auto tMapsChannels =
     check(getSourceChannelFor(2, 2) == -1);
 };
 
-auto tAddsMonoToBothSides = test("SourceRendering/addsAMonoSourceToBothSides") = []
+auto tSilent = test("SourceRendering/silentOnlyAtASteadyZeroGain") = []
 {
-    auto source = makeConstantBuffer(1, 16, 0.5f);
-    auto output = makeConstantBuffer(2, 8, 0.25f);
-    auto gain = makeSteadyGain(1.f);
+    auto gliding = makeSteadyGain(0.f);
+    gliding.setSampleRate(48000.0);
+    gliding.setRampTime(0.01f);
+    gliding.setTarget(1.f);
 
-    addSourceToOutput(source, 0, output, gain);
-
-    check(sampleAt(output, 0, 0) == 0.75f);
-    check(sampleAt(output, 1, 7) == 0.75f);
+    check(isSilent(makeSteadyGain(0.f)));
+    check(!isSilent(makeSteadyGain(0.5f)));
+    check(!isSilent(gliding));
 };
 
-auto tReadsFromStart = test("SourceRendering/readsFromTheStartFrameWithGain") = []
+auto tFillsGains = test("SourceRendering/fillsTheGainTimesTheEnvelope") = []
 {
-    auto source = makeBuffer(2, 32, getRampSample);
-    auto output = makeConstantBuffer(2, 4, 0.f);
     auto gain = makeSteadyGain(0.5f);
+    auto envelope = Array<float, 3> {1.f, 0.5f, 0.f};
+    auto gains = Array<float, 3> {};
 
-    addSourceToOutput(source, 10, output, gain);
+    fillGains(gain, envelope, gains);
 
-    check(sampleAt(output, 0, 0) == 0.5f * getRampSample(0, 10));
-    check(sampleAt(output, 1, 3) == 0.5f * getRampSample(1, 13));
+    check(gains[0] == 0.5f);
+    check(gains[1] == 0.25f);
+    check(gains[2] == 0.f);
 };
 
-auto tSilentPastTheEnd = test("SourceRendering/addsNothingPastTheSourceEnd") = []
+auto tAdds = test("SourceRendering/addsEachFrameScaledByItsGain") = []
 {
-    auto source = makeConstantBuffer(1, 4, 1.f);
-    auto output = makeConstantBuffer(2, 8, 0.f);
-    auto gain = makeSteadyGain(1.f);
+    auto audio = Array<float, 3> {1.f, 2.f, 4.f};
+    auto gains = Array<float, 3> {1.f, 0.5f, 0.25f};
+    auto output = Array<float, 3> {0.25f, 0.25f, 0.25f};
 
-    addSourceToOutput(source, 2, output, gain);
+    addWithGains(audio, gains, output);
 
-    check(sampleAt(output, 0, 1) == 1.f);
-    check(sampleAt(output, 0, 2) == 0.f);
-    check(sampleAt(output, 1, 7) == 0.f);
+    check(output[0] == 1.25f);
+    check(output[1] == 1.25f);
+    check(output[2] == 1.25f);
 };
 } // namespace SourceRenderingTests

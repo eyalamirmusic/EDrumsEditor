@@ -9,12 +9,20 @@ namespace EDrums
 // channel for it.
 int getSourceChannelFor(int outputChannel, int numSourceChannels) noexcept;
 
-// Adds the source's frames from `start` into the whole of `output`, every frame
-// scaled by the next value of `gain`, which advances once per output frame
-// whether or not the source still has audio there. Frames before 0 or past the
-// source's end add nothing. Audio thread safe: never allocates or locks.
-void addSourceToOutput(const MS::Buffer& source,
-                       FrameCount start,
-                       MS::Buffer& output,
-                       MS::Smoother& gain) noexcept;
+// True when the smoother sits at 0 and is going nowhere, so a channel playing
+// through it adds nothing.
+bool isSilent(const MS::Smoother& gain) noexcept;
+
+// Each frame's gain: the smoother's next value, which advances once per frame,
+// times the envelope's value at that frame. `envelope` and `gains` are the same
+// size.
+void fillGains(MS::Smoother& gain,
+               Span<const float> envelope,
+               Span<float> gains) noexcept;
+
+// Adds every frame of `audio`, scaled by its gain, into `output`. All three are
+// the same size. Audio thread safe, like everything here.
+void addWithGains(Span<const float> audio,
+                  Span<const float> gains,
+                  Span<float> output) noexcept;
 } // namespace EDrums

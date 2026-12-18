@@ -8,7 +8,8 @@ namespace EDrums
 // a DeviceManager, an Engine with no MIDI and the player, plus a message-thread
 // timer that grants the Engine's restart requests, so a device that comes back
 // in another shape (the OS changed it, or the device was re-opened) is
-// re-prepared instead of staying silent.
+// re-prepared instead of staying silent. The same timer sends the player's
+// commands that waited for room in its queue.
 //
 // Every member is for the message thread.
 class AudioEngine
