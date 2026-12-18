@@ -4,7 +4,7 @@ namespace EDrums::App
 {
 constexpr auto margin = 12.f;
 constexpr auto gap = 8.f;
-constexpr auto dropZoneHeight = 56.f;
+constexpr auto dropZoneHeight = 44.f;
 
 namespace
 {
@@ -32,29 +32,57 @@ void showImportErrors(const Vector<std::string>& errors)
 MainView::MainView(Session& sessionToUse)
     : session(sessionToUse)
 {
+    wireControls();
+    setWantsKeyboardFocus(true);
+
+    addChildren({transport, tempoBar, drumDrop, guideDrop, timeline});
+}
+
+void MainView::wireControls()
+{
     drumDrop.onFilesChosen = [this](const Vector<std::string>& files)
     { importFiles(files, TrackKind::Drum); };
 
     guideDrop.onFilesChosen = [this](const Vector<std::string>& files)
     { importFiles(files, TrackKind::Guide); };
 
-    trackList.onMixChange = [this](int trackIndex, const ChannelSettings& mix)
+    tempoBar.onTempoMapChange = [this](const TempoMap& tempoMap)
+    { changeTempoMap(tempoMap); };
+
+    tempoBar.onDivisionChange = [this](GridDivision division)
+    { timeline.setDivision(division); };
+
+    timeline.onSeek = [this](FrameCount position) { seek(position); };
+
+    timeline.onMixChange = [this](int trackIndex, const ChannelSettings& mix)
     { session.setTrackMix(trackIndex, mix); };
+}
 
-    tracksPanel.setContent(trackList);
-    setWantsKeyboardFocus(true);
+void MainView::openLaunchFiles(const LaunchFiles& files)
+{
+    importPaths(files.drums, TrackKind::Drum);
+    importPaths(files.guides, TrackKind::Guide);
 
-    addChildren({transport, drumDrop, guideDrop, tracksPanel});
+    if (files.tempoMidi)
+        tempoBar.importMidiFile(*files.tempoMidi);
 }
 
 void MainView::refresh()
 {
     transport.refresh();
+    timeline.setPlayhead(session.getPosition(), session.isPlaying());
 }
 
 void MainView::importFiles(const Vector<std::string>& files, TrackKind kind)
 {
-    auto paths = toFilePaths(files);
+    importPaths(toFilePaths(files), kind);
+}
+
+void MainView::importPaths(const Vector<FilePath>& paths, TrackKind kind)
+{
+    if (paths.empty())
+        return;
+
     auto errors = session.importWavs(paths, kind);
 
     showTracks();
@@ -62,10 +90,26 @@ void MainView::importFiles(const Vector<std::string>& files, TrackKind kind)
     showImportErrors(errors);
 }
 
+void MainView::changeTempoMap(const TempoMap& tempoMap)
+{
+    session.setTempoMap(tempoMap);
+    timeline.setTempoMap(tempoMap);
+}
+
+void MainView::seek(FrameCount position)
+{
+    session.setPosition(clampPosition(position, session.getLength()));
+    refresh();
+}
+
 void MainView::showTracks()
 {
-    trackList.setTracks(session.getProject().getTracks());
-    resized();
+    auto& project = session.getProject();
+
+    timeline.setTracks(project.getTracks(),
+                       session.getLength(),
+                       project.getSampleRate().value_or(0.0));
+    timeline.setEdit(EditList(session.getLength()));
 }
 
 void MainView::paint(UI::Graphics& g)
@@ -78,6 +122,7 @@ void MainView::resized()
     auto area = getLocalBounds().inset(margin);
 
     transport.setBounds(area.removeFromTop(TransportBar::preferredHeight));
+    tempoBar.setBounds(area.removeFromTop(TempoBar::preferredHeight));
     area.removeFromTop(gap);
 
     auto dropRow = area.removeFromTop(dropZoneHeight);
@@ -86,17 +131,18 @@ void MainView::resized()
     guideDrop.setBounds(dropRow.removeFromRight(dropWidth));
     area.removeFromTop(gap);
 
-    tracksPanel.setBounds(area);
-    trackList.setBounds({0.f, 0.f, area.w, trackList.getPreferredHeight()});
+    timeline.setBounds(area);
 }
 
 bool MainView::keyDown(const UI::KeyEvent& event)
 {
-    if (event.keyCode != UI::KeyCode::Space)
-        return false;
+    if (event.keyCode == UI::KeyCode::Space)
+    {
+        session.togglePlayback();
+        refresh();
+        return true;
+    }
 
-    session.togglePlayback();
-    refresh();
-    return true;
+    return timeline.keyDown(event);
 }
 } // namespace EDrums::App

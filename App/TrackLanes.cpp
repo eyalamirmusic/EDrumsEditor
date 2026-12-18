@@ -1,0 +1,228 @@
+#include "TrackLanes.h"
+#include "TimelineColours.h"
+
+namespace EDrums::App
+{
+constexpr auto minGridLineSpacing = 6.f;
+constexpr auto waveformPadding = 4.f;
+constexpr auto fadeHandleSize = SegmentHitSizes().fadeHandleSize;
+constexpr auto pointsPerFadeStep = 3.f;
+constexpr auto maxFadeSteps = 64;
+
+TrackLanes::TrackLanes(const TimeAxis& axisToUse, const LaneLayout& layoutToUse)
+    : axis(axisToUse)
+    , layout(layoutToUse)
+{
+    setInterceptsMouseClicks(true);
+}
+
+void TrackLanes::setTracks(const Vector<Track>& tracks)
+{
+    auto newLanes = OwnedVector<Lane>();
+
+    for (auto& track: tracks)
+        newLanes.add(takeOrBuildLane(track));
+
+    lanes = std::move(newLanes);
+    repaint();
+}
+
+OwningPointer<TrackLanes::Lane> TrackLanes::takeOrBuildLane(const Track& track)
+{
+    for (auto& lane: lanes)
+        if (lane != nullptr && lane->audio == track.audio)
+            return std::move(lane);
+
+    auto lane = makeOwned<Lane>();
+    auto& built = *lane;
+
+    built.kind = track.kind;
+    built.audio = track.audio;
+    built.builder.onBuilt = [this, &built](const PeakCachePtr& cache)
+    {
+        built.cache = cache;
+        repaint();
+    };
+    built.builder.build(track.audio);
+
+    return lane;
+}
+
+void TrackLanes::setGrid(const Grid& newGrid)
+{
+    grid = newGrid;
+    repaint();
+}
+
+void TrackLanes::setEdit(const EditList& newEdit)
+{
+    edit = newEdit;
+    repaint();
+}
+
+Vector<PeakSegment> TrackLanes::getSegmentsDrawn(const Lane& lane) const
+{
+    if (lane.kind == TrackKind::Drum)
+        return toPeakSegments(edit);
+
+    return getWholeSourceSegments(
+        lane.audio != nullptr ? (FrameCount) lane.audio->getNumFrames() : 0);
+}
+
+UI::Rect TrackLanes::getLaneBounds(int lane) const
+{
+    auto span = layout.getLane(lane);
+    return {0.f, span.top, getWidth(), span.height};
+}
+
+void TrackLanes::paint(UI::Graphics& g)
+{
+    g.fillAll(getHostTheme().get(UI::ThemeKeys::background));
+
+    for (auto index = 0; index < lanes.size(); ++index)
+    {
+        auto bounds = getLaneBounds(index);
+
+        if (bounds.intersects(getLocalBounds()))
+            paintLane(g, *lanes[index], bounds);
+    }
+
+    paintGrid(g);
+
+    for (auto index = 0; index < lanes.size(); ++index)
+    {
+        auto bounds = getLaneBounds(index);
+
+        if (!bounds.intersects(getLocalBounds()))
+            continue;
+
+        paintWaveform(g, *lanes[index], bounds);
+
+        if (lanes[index]->kind == TrackKind::Drum)
+            paintSegments(g, bounds);
+    }
+}
+
+void TrackLanes::paintLane(UI::Graphics& g, Lane& lane, UI::Rect bounds)
+{
+    g.setColour(TimelineColours::getLaneBackground(lane.kind));
+    g.fillRect(bounds);
+
+    g.setColour(TimelineColours::getLaneSeparator());
+    g.fillRect(bounds.fromBottom(1.f));
+}
+
+void TrackLanes::paintGrid(UI::Graphics& g)
+{
+    auto height =
+        std::min(getHeight(), layout.getContentHeight() - layout.getScroll());
+
+    for (auto& line: getVisibleGridLines(grid, axis, minGridLineSpacing))
+    {
+        g.setColour(TimelineColours::getGridLine(line.line.kind));
+        g.fillRect({line.x, 0.f, 1.f, height});
+    }
+}
+
+void TrackLanes::paintWaveform(UI::Graphics& g, Lane& lane, UI::Rect bounds)
+{
+    auto& peaks =
+        lane.peaks.update(lane.cache, getSegmentsDrawn(lane), axis.getColumns());
+    auto origin = axis.getColumnsOrigin();
+    auto centre = bounds.center().y;
+    auto halfHeight = bounds.h / 2.f - waveformPadding;
+
+    g.setColour(TimelineColours::getWaveform(lane.kind));
+
+    for (auto column = 0; column < peaks.size(); ++column)
+    {
+        auto& peak = peaks[column];
+
+        if (peak.isEmpty())
+            continue;
+
+        auto top = centre - std::min(peak.max, 1.f) * halfHeight;
+        auto bottom = centre - std::max(peak.min, -1.f) * halfHeight;
+
+        g.fillRect({origin + (float) column, top, 1.f, std::max(bottom - top, 1.f)});
+    }
+}
+
+void TrackLanes::paintSegments(UI::Graphics& g, UI::Rect bounds)
+{
+    for (auto& segment: edit.getSegments())
+        paintSegment(g, segment, bounds);
+}
+
+void TrackLanes::paintSegment(UI::Graphics& g,
+                              const Segment& segment,
+                              UI::Rect bounds)
+{
+    auto left = axis.frameToX(segment.timelineStart);
+    auto right = axis.frameToX(segment.getTimelineEnd());
+
+    if (right < 0.f || left > getWidth())
+        return;
+
+    auto area = UI::Rect {left, bounds.y, right - left, bounds.h - 1.f};
+
+    g.setColour(TimelineColours::getSegment());
+    g.fillRect(area);
+
+    g.setColour(TimelineColours::getSegmentEdge());
+    g.fillRect(area.fromLeft(1.f));
+    g.fillRect(area.fromRight(1.f));
+
+    paintFades(g, segment, area);
+}
+
+void TrackLanes::paintFades(UI::Graphics& g, const Segment& segment, UI::Rect area)
+{
+    auto drawCurve = [&](FrameCount start, FrameCount length, auto gainAt)
+    {
+        auto width = axis.framesToPoints(length);
+        auto steps = std::clamp((int) (width / pointsPerFadeStep), 1, maxFadeSteps);
+        auto pointAt = [&](int step)
+        {
+            auto position = length * step / steps;
+            auto gain = gainAt(position, length);
+
+            return UI::Point {axis.frameToX(start + position),
+                              area.bottom() - gain * area.h};
+        };
+
+        for (auto step = 0; step < steps; ++step)
+            g.drawLine(pointAt(step), pointAt(step + 1), 1.5f);
+    };
+
+    g.setColour(TimelineColours::getFade());
+
+    if (segment.fadeIn > 0)
+        drawCurve(segment.timelineStart, segment.fadeIn, getFadeInGain);
+
+    if (segment.fadeOut > 0)
+        drawCurve(segment.getTimelineEnd() - segment.fadeOut,
+                  segment.fadeOut,
+                  getFadeOutGain);
+
+    auto handle = [&](float x)
+    {
+        g.fillRect(
+            {x - fadeHandleSize / 2.f, area.y, fadeHandleSize, fadeHandleSize});
+    };
+
+    g.setColour(TimelineColours::getSegmentEdge());
+    handle(getFadeInHandleX(segment, axis));
+    handle(getFadeOutHandleX(segment, axis));
+}
+
+void TrackLanes::mouseDown(const UI::MouseEvent& event)
+{
+    onSeek(axis.xToFrame(event.position.x));
+}
+
+void TrackLanes::mouseDrag(const UI::MouseEvent& event)
+{
+    onSeek(axis.xToFrame(event.position.x));
+}
+} // namespace EDrums::App

@@ -143,4 +143,16 @@ auto tStoresMix = test("Project/storesEachTracksMix") = []
     check(project.getTracks()[0].mix
           == ChannelSettings {.gainDecibels = -6.f, .soloed = true});
 };
+
+auto tTempoMap = test("Project/storesTheTempoMap") = []
+{
+    auto project = Project();
+
+    check(project.getTempoMap().getTempoAt(0.0) == defaultBpm);
+
+    project.setTempoMap(TempoMap::fixed(90.0, {6, 8}));
+
+    check(project.getTempoMap().getTempoAt(0.0) == 90.0);
+    check(project.getTempoMap().getTimeSignatureAt(0.0) == TimeSignature {6, 8});
+};
 } // namespace ProjectTests

@@ -35,6 +35,7 @@ public:
     const Project& getProject() const noexcept { return project; }
 
     void setTrackMix(int index, const ChannelSettings& mix);
+    void setTempoMap(TempoMap tempoMap);
 
     // --- Transport -----------------------------------------------------------
 

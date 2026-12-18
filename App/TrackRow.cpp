@@ -1,4 +1,5 @@
 #include "TrackRow.h"
+#include "TimelineColours.h"
 
 #include <algorithm>
 
@@ -7,12 +8,13 @@ namespace EDrums::App
 constexpr auto minGainDecibels = -60.f;
 constexpr auto maxGainDecibels = 12.f;
 
-constexpr auto rowPadding = 4.f;
+constexpr auto rowPadding = 6.f;
 constexpr auto gap = 6.f;
-constexpr auto kindWidth = 56.f;
-constexpr auto buttonWidth = 32.f;
-constexpr auto faderWidth = 180.f;
-constexpr auto gainTextWidth = 64.f;
+constexpr auto stripeWidth = 4.f;
+constexpr auto maxLineHeight = 24.f;
+constexpr auto kindWidth = 48.f;
+constexpr auto buttonWidth = 28.f;
+constexpr auto gainTextWidth = 58.f;
 
 float gainDecibelsToFader(float decibels)
 {
@@ -27,10 +29,12 @@ float faderToGainDecibels(float faderValue)
 
 TrackRow::TrackRow(const Track& track)
     : mix(track.mix)
+    , trackKind(track.kind)
     , kind(getKindName(track.kind))
     , name(track.name)
 {
     kind.setThemeColour(UI::ThemeKeys::dimText);
+    kind.setJustification(UI::Justification::Right);
     gainText.setJustification(UI::Justification::Right);
 
     mute.setToggleable(true);
@@ -75,23 +79,36 @@ void TrackRow::changeMix(const std::function<void(ChannelSettings&)>& change)
 
 void TrackRow::paint(UI::Graphics& g)
 {
+    auto area = getLocalBounds();
+
     g.setColour(getHostTheme().get(UI::ThemeKeys::panel));
-    g.fillRect(getLocalBounds().inset(0.f, 1.f));
+    g.fillRect(area);
+
+    g.setColour(TimelineColours::getWaveform(trackKind));
+    g.fillRect(area.fromLeft(stripeWidth));
+
+    g.setColour(TimelineColours::getLaneSeparator());
+    g.fillRect(area.fromBottom(1.f));
 }
 
 void TrackRow::resized()
 {
     auto area = getLocalBounds().inset(gap, rowPadding);
+    area.removeFromLeft(stripeWidth);
 
-    kind.setBounds(area.removeFromLeft(kindWidth));
-    gainText.setBounds(area.removeFromRight(gainTextWidth));
-    area.removeFromRight(gap);
-    gain.setBounds(area.removeFromRight(faderWidth));
-    area.removeFromRight(gap);
-    solo.setBounds(area.removeFromRight(buttonWidth));
-    area.removeFromRight(gap);
-    mute.setBounds(area.removeFromRight(buttonWidth));
-    area.removeFromRight(gap);
-    name.setBounds(area);
+    auto lineHeight = std::min(area.h / 2.f, maxLineHeight);
+    auto top = area.removeFromTop(lineHeight);
+    auto bottom = area.removeFromBottom(lineHeight);
+
+    kind.setBounds(top.removeFromRight(kindWidth));
+    name.setBounds(top);
+
+    mute.setBounds(bottom.removeFromLeft(buttonWidth));
+    bottom.removeFromLeft(gap);
+    solo.setBounds(bottom.removeFromLeft(buttonWidth));
+    bottom.removeFromLeft(gap);
+    gainText.setBounds(bottom.removeFromRight(gainTextWidth));
+    bottom.removeFromRight(gap);
+    gain.setBounds(bottom);
 }
 } // namespace EDrums::App

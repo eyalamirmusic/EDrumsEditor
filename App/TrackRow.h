@@ -8,12 +8,14 @@ namespace EDrums::App
 {
 using namespace eacp;
 
-// One track's header and mixer strip: its kind, its name, mute, solo and a
-// gain fader in decibels.
+// One track's header and mixer strip, beside its lane: its kind and name on top,
+// with a stripe in the kind's colour, and mute, solo and a gain fader in
+// decibels below.
 class TrackRow final : public UI::Component
 {
 public:
-    static constexpr float preferredHeight = 36.f;
+    static constexpr float minHeight = 56.f;
+    static constexpr float preferredWidth = 260.f;
 
     explicit TrackRow(const Track& track);
 
@@ -29,6 +31,7 @@ private:
     void changeMix(const std::function<void(ChannelSettings&)>& change);
 
     ChannelSettings mix;
+    TrackKind trackKind;
 
     UI::Label kind;
     UI::Label name;

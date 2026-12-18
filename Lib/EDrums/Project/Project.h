@@ -3,6 +3,8 @@
 #include "SampleRate.h"
 #include "Track.h"
 
+#include <EDrums/Timing/TempoMap.h>
+
 namespace EDrums
 {
 // Why a file was not imported, or nothing when it was.
@@ -47,11 +49,17 @@ public:
     FrameCount getLength() const;
     FrameCount getLength(TrackKind kind) const noexcept;
 
+    // The song's tempo and meter, which the grid follows. 120 bpm in 4/4 until
+    // one is set.
+    const TempoMap& getTempoMap() const noexcept { return tempoMap; }
+    void setTempoMap(TempoMap newTempoMap);
+
 private:
     int getInsertionIndex(TrackKind kind) const noexcept;
     void addTrack(const Track& track);
 
     std::optional<double> sampleRate;
     Vector<Track> tracks;
+    TempoMap tempoMap;
 };
 } // namespace EDrums

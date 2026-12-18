@@ -1,4 +1,4 @@
-#include "MainView.h"
+#include "AppMenu.h"
 
 namespace EDrums::App
 {
@@ -7,17 +7,33 @@ constexpr auto refreshRateHz = 30;
 Graphics::WindowOptions makeWindowOptions()
 {
     return {.title = "EDrums Editor",
-            .width = 960,
-            .height = 600,
-            .minWidth = 720,
-            .minHeight = 400};
+            .width = 1280,
+            .height = 760,
+            .minWidth = 900,
+            .minHeight = 480};
+}
+
+Vector<std::string> getArgumentsAfterProgram()
+{
+    auto arguments = Apps::commandLineArgs();
+
+    if (!arguments.empty())
+        arguments.removeAt(0);
+
+    return arguments;
 }
 
 // The session, its window and the timer that keeps the transport display
 // current. Destroyed in reverse: the window and view go before the session
-// they show.
+// they show. Opens the files named on the command line.
 struct EditorApp
 {
+    EditorApp()
+    {
+        Graphics::setApplicationMenuBar(makeMenuBar(host.root), window);
+        host.root.openLaunchFiles(parseLaunchFiles(getArgumentsAfterProgram()));
+    }
+
     Session session;
     UI::HostFor<MainView> host {{.fontPointSize = 13.f, .focusRoot = true}, session};
     Graphics::Window window {host, makeWindowOptions()};
@@ -25,7 +41,7 @@ struct EditorApp
 };
 } // namespace EDrums::App
 
-int main()
+int main(int argc, char* argv[])
 {
-    return eacp::Apps::run<EDrums::App::EditorApp>();
+    return eacp::Apps::run<EDrums::App::EditorApp>(argc, argv);
 }

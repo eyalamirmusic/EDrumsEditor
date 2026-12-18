@@ -93,6 +93,11 @@ FrameCount Project::getLength(TrackKind kind) const noexcept
     return longest;
 }
 
+void Project::setTempoMap(TempoMap newTempoMap)
+{
+    tempoMap = std::move(newTempoMap);
+}
+
 int Project::getInsertionIndex(TrackKind kind) const noexcept
 {
     if (kind == TrackKind::Guide)

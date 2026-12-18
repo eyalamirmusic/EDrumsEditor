@@ -25,6 +25,11 @@ void Session::setTrackMix(int index, const ChannelSettings& mix)
     getPlayer().setChannelSettings(index, mix);
 }
 
+void Session::setTempoMap(TempoMap tempoMap)
+{
+    project.setTempoMap(std::move(tempoMap));
+}
+
 void Session::play()
 {
     getPlayer().play();

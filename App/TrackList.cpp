@@ -12,9 +12,15 @@ void TrackList::setTracks(const Vector<Track>& tracks)
     resized();
 }
 
+void TrackList::setRowHeight(float newHeight)
+{
+    rowHeight = std::max(newHeight, TrackRow::minHeight);
+    resized();
+}
+
 float TrackList::getPreferredHeight() const
 {
-    return (float) rows.size() * TrackRow::preferredHeight;
+    return (float) rows.size() * rowHeight;
 }
 
 void TrackList::resized()
@@ -22,7 +28,7 @@ void TrackList::resized()
     auto area = getLocalBounds();
 
     for (auto& row: rows)
-        row->setBounds(area.removeFromTop(TrackRow::preferredHeight));
+        row->setBounds(area.removeFromTop(rowHeight));
 }
 
 void TrackList::removeAllRows()
