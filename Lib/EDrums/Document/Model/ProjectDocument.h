@@ -1,6 +1,7 @@
 #pragma once
 
 #include "EditDocument.h"
+#include "QuantizeDocument.h"
 #include "TimingDocument.h"
 #include "TrackDocument.h"
 #include "TransientDocument.h"
@@ -37,8 +38,9 @@ struct ProjectDocument
     TransientSettingsDocument transients;
     Vector<HitDocument> hits;
 
-    // Kept verbatim until quantize saves settings of its own.
-    Miro::JSON quantize;
+    // Unset until the user changes them: getDefaultQuantizeSettings at the
+    // project's rate applies.
+    std::optional<QuantizeSettingsDocument> quantize;
 
     MIRO_REFLECT(
         version, sampleRate, tracks, edit, tempo, grid, transients, hits, quantize)

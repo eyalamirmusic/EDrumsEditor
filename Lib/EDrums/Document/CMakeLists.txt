@@ -6,7 +6,9 @@ edrums_add_module(Document
         Files/ProjectFile.cpp
         Loading/TrackLoading.cpp
         Model/EditDocument.cpp
+        Model/QuantizeDocument.cpp
         Model/TimingDocument.cpp
         Model/TrackDocument.cpp
         Model/TransientDocument.cpp
-        PUBLIC edrums-project edrums-edit edrums-timing edrums-transients)
+        PUBLIC edrums-project edrums-edit edrums-timing edrums-transients
+        edrums-quantize)

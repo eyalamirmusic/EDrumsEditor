@@ -202,4 +202,22 @@ auto tHits = test("Conversion/hitsAndHandPlacedHitsSurviveJSON") = []
     check(loaded[1].triggerTrack == Hit::noTrigger);
     check(loaded[1].onsets.empty());
 };
+
+auto tQuantize = test("Conversion/quantizeSettingsSurviveJSON") = []
+{
+    auto settings = getDefaultQuantizeSettings(44100.0);
+    settings.strength = 0.6;
+
+    auto loaded = fromDocument(throughJSON(toDocument(settings)));
+
+    check(toDocument(loaded) == toDocument(settings));
+};
+
+auto tUnlimited = test("Conversion/unlimitedQuantizeLengthsSurviveJSON") = []
+{
+    auto loaded = fromDocument(throughJSON(toDocument(QuantizeSettings())));
+
+    check(loaded.captureWindow == unlimitedFrames);
+    check(loaded.maxFillLength == unlimitedFrames);
+};
 } // namespace DocumentConversionTests

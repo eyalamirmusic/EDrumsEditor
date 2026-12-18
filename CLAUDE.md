@@ -141,11 +141,11 @@ CMake/                 Find modules (CPM), EDrumsTargetSetup.cmake
   its `QuantizeWarning`s (double hit, fill too long, hit too close). Segment
   cutting and tail moves reuse `getHeadUpTo`, `getTailFrom` and
   `withTimelineEnd` from `Edit/Model/Segment.h`.
-- **Document** (on `Project`, `Edit`, `Timing`, `Transients`): the project
-  file, `.edrums` JSON written with Miro. `Model/` holds the reflected
+- **Document** (on `Project`, `Edit`, `Timing`, `Transients`, `Quantize`): the
+  project file, `.edrums` JSON written with Miro. `Model/` holds the reflected
   `ProjectDocument` (`version`, sample rate, tracks, edit, tempo, grid,
-  transient settings, hits, a raw `quantize` placeholder), kept apart from the
-  runtime types; each area converts with overloaded `toDocument` /
+  transient settings, hits, quantize settings once changed), kept apart from
+  the runtime types; each area converts with overloaded `toDocument` /
   `fromDocument` (the edit through `EditList::fromSegments`). `Files/`:
   `FileReference` (each WAV relative to the project file and absolute, resolved
   relative first) and `ProjectFile` (`saveProjectFile`, atomic;

@@ -46,7 +46,9 @@ ProjectDocument makeFullDocument()
     document.hits.add(toDocument(
         Hit {.triggerTrack = Hit::noTrigger, .position = 2400, .cutPoint = 2304}));
 
-    document.quantize = Miro::Json::parse(R"({"strength": 0.75})");
+    auto quantize = getDefaultQuantizeSettings(48000.0);
+    quantize.strength = 0.75;
+    document.quantize = toDocument(quantize);
 
     return document;
 }
