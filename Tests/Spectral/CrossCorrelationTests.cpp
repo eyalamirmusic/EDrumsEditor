@@ -61,7 +61,8 @@ auto tMatchesNaive = test("CrossCorrelation/matchesANaiveSumAcrossBlocks") = []
 auto tFindsDelay = test("CrossCorrelation/peaksAtAKnownDelay") = []
 {
     auto reference = makeNoise(signalLength, 3);
-    auto correlation = crossCorrelate(reference, delayed(reference, 123, 0.5f), 400);
+    auto later = delayed(reference, 123, 0.5f);
+    auto correlation = crossCorrelate(reference, later, 400);
 
     check(getIndexOfLargestMagnitude(correlation) == 123);
     check(correlation[123] > 0.f);
@@ -71,7 +72,8 @@ auto tInvertedPolarity =
     test("CrossCorrelation/findsADelayWithInvertedPolarity") = []
 {
     auto reference = makeNoise(signalLength, 4);
-    auto correlation = crossCorrelate(reference, delayed(reference, 57, -0.7f), 400);
+    auto inverted = delayed(reference, 57, -0.7f);
+    auto correlation = crossCorrelate(reference, inverted, 400);
 
     check(getIndexOfLargestMagnitude(correlation) == 57);
     check(correlation[57] < 0.f);

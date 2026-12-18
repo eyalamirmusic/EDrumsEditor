@@ -15,7 +15,8 @@ bool isNear(FrameCount actual, int expected, int tolerance)
     return std::abs(actual - (FrameCount) expected) <= tolerance;
 }
 
-Vector<float> makeBursts(Span<const int> positions, Span<const float> amplitudes)
+Vector<float> makeBursts(const Vector<int>& positions,
+                         const Vector<float>& amplitudes)
 {
     auto audio = makeSilence(2.0);
     addNoiseFloor(audio, 0.0005f, 99);
@@ -47,7 +48,7 @@ auto tBursts = test("OnsetDetection/findsNoiseBurstsToTheSample") = []
 
 auto tThumps = test("OnsetDetection/findsLowThumpsWithinAMillisecond") = []
 {
-    auto audio = makeSilence(1.5);
+    auto audio = makeSilence(2.0);
     auto positions = Vector<int> {12000, 40000, 61111};
 
     for (auto position: positions)
@@ -106,12 +107,15 @@ auto tMinInterval = test("OnsetDetection/minimumIntervalDropsDoubleTriggers") = 
     check(merged.size() == 1);
     check(merged.size() == 1 && isNear(merged[0].position, 20000, 4));
     check(separate.size() == 2);
+    check(separate.size() == 2 && isNear(separate[1].position, 20576, 4));
 };
 
 auto tSilence = test("OnsetDetection/findsNothingInSilence") = []
 {
-    check(detectOnsets(makeSilence(0.5), drumSampleRate).empty());
-    check(detectOnsets(Vector<float>(), drumSampleRate).empty());
+    auto silence = makeSilence(0.5);
+
+    check(detectOnsets(silence, drumSampleRate).empty());
+    check(detectOnsets(Span<const float>(), drumSampleRate).empty());
 };
 
 auto tAttack = test("OnsetDetection/attackStartIsTheFirstLoudSample") = []

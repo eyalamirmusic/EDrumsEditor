@@ -107,6 +107,15 @@ CMake/                 Find modules (CPM), EDrumsTargetSetup.cmake
   file and its `TempoMap`), `Grid` (a `GridDivision`'s lines with bar and beat
   kinds over a `FrameRange`, the nearest line, swing) and `BarFormat`
   ("12.3.2"). Musical positions are quarter notes from the song's start.
+- **Spectral** and **Transients** (offline analysis, no UI; Transients needs
+  only `Audio`): `Spectral::FFT` (chowdsp_fft behind aligned buffers),
+  `crossCorrelate`, `makeHannWindow`. `Onsets/OnsetDetection` (`detectOnsets`:
+  spectral flux peaks placed to the sample, per-track `OnsetSettings`),
+  `Roles/DrumRole` (close vs ambient, trigger priority, `guessRoleFromName`),
+  `Delay/AmbientDelay` (an ambient mic's delay by cross-correlation),
+  `Hits/` (`groupIntoHits`, `HitSettings`, and the pure edits `addHit`,
+  `removeHit`, `nudgeHit`, `setTriggerTrack`) and `Analysis/TransientAnalysis`
+  (`analyseTransients`: every track in parallel on eacp's thread pool).
 
 Where later milestones go: the shared edit list (milestone 3) becomes its own
 module between `Project` and the player, replacing `addSourceToOutput`'s plain

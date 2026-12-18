@@ -62,7 +62,8 @@ Vector<TrackToAnalyse> makeKit()
 
 auto tAnalysesKit = test("TransientAnalysis/cutsEachHitAtItsCloseMic") = []
 {
-    auto analysis = analyseTransients(makeKit());
+    auto kit = makeKit();
+    auto analysis = analyseTransients(kit);
     auto preRoll = getPreRollFrames({}, drumSampleRate);
 
     check(analysis.tracks.size() == 4);
@@ -84,7 +85,10 @@ auto tAnalysesKit = test("TransientAnalysis/cutsEachHitAtItsCloseMic") = []
         check(hit.triggerTrack == (isKick ? 0 : 1));
         check(std::abs(hit.position - expected) <= tolerance);
         check(hit.cutPoint == hit.position - preRoll);
-        check(hit.onsets.size() >= 2);
+
+        // The overhead's kick is too faint beside its snare to count as an
+        // onset, so only snare hits are heard by two tracks.
+        check(hit.onsets.size() == (isKick ? 1 : 2));
     }
 };
 

@@ -18,11 +18,19 @@ constexpr auto thresholdSecondsBefore = 0.1;
 constexpr auto thresholdSecondsAfter = 0.05;
 
 // A peak must be the largest flux within this distance either side.
-constexpr auto peakRadiusSeconds = 0.008;
+constexpr auto peakRadiusSeconds = 0.004;
 
-// The fraction of the way from the quiet level to the energy peak where an
-// attack starts.
-constexpr auto attackThreshold = 0.02;
+// An attack starts where the energy just after a sample most outweighs the
+// energy just before it, among the samples followed by at least this fraction
+// of the loudest energy in the range, so quiet bleed cannot take its place.
+constexpr auto minimumAttackLevel = 0.1;
+
+// The power per sample (-100 dB) below which a window counts as silent.
+constexpr auto silenceLevel = 1.e-10;
+
+// How much (20 dB) a sample's power must exceed the mean power before a rise
+// to be where its attack starts.
+constexpr auto loudSampleRatio = 100.0;
 
 int toWindows(double seconds, double sampleRate, int hopSize)
 {
@@ -104,31 +112,125 @@ private:
     float offset;
 };
 
-Vector<float>
-    getTrailingEnergy(Span<const float> audio, FrameRange range, int windowLength)
+// How much each bin rose above the loudest of its neighbours in the previous
+// window, summed. Comparing against the neighbours, not the bin alone, keeps a
+// decaying tone's window leakage from reading as new energy.
+float getRiseOverNeighbours(const Vector<float>& current,
+                            const Vector<float>& previous) noexcept
 {
-    auto energy = Vector<float>((int) range.length);
-    auto sum = 0.0;
+    auto rise = 0.f;
+    auto last = current.size() - 1;
 
-    auto sampleAt = [&](FrameCount position)
+    for (auto bin = 0; bin <= last; ++bin)
     {
-        return position >= 0 && position < audio.size() ? audio[(int) position]
-                                                        : 0.f;
-    };
-
-    for (auto position = range.start - windowLength; position < range.start;
-         ++position)
-        sum += sampleAt(position) * sampleAt(position);
-
-    for (auto index = 0; index < energy.size(); ++index)
-    {
-        auto entering = sampleAt(range.start + index);
-        auto leaving = sampleAt(range.start + index - windowLength);
-        sum = std::max(0.0, sum + entering * entering - leaving * leaving);
-        energy[index] = (float) sum;
+        auto neighbours = std::max({previous[std::max(bin - 1, 0)],
+                                    previous[bin],
+                                    previous[std::min(bin + 1, last)]});
+        rise += std::max(0.f, current[bin] - neighbours);
     }
 
-    return energy;
+    return rise;
+}
+
+float getSample(Span<const float> audio, FrameCount position) noexcept
+{
+    return position >= 0 && position < audio.size() ? audio[(int) position] : 0.f;
+}
+
+// The energy (sum of squared samples) of the windows of a fixed length just
+// before and just after each position of a range. Samples outside the audio
+// count as silent.
+class WindowEnergy
+{
+public:
+    WindowEnergy(Span<const float> audio, FrameRange range, int windowToUse)
+        : window(windowToUse)
+        , first(range.start - window)
+        , sums((int) range.length + 2 * window + 1)
+    {
+        for (auto index = 0; index < sums.size() - 1; ++index)
+        {
+            auto sample = (double) getSample(audio, first + index);
+            sums[index + 1] = sums[index] + sample * sample;
+        }
+    }
+
+    double getBefore(FrameCount position) const noexcept
+    {
+        return getSum(position - window, position);
+    }
+
+    double getAfter(FrameCount position) const noexcept
+    {
+        return getSum(position, position + window);
+    }
+
+    double getMeanPowerBefore(FrameCount position) const noexcept
+    {
+        return getBefore(position) / window;
+    }
+
+    int getWindow() const noexcept { return window; }
+
+private:
+    double getSum(FrameCount start, FrameCount end) const noexcept
+    {
+        return sums[(int) (end - first)] - sums[(int) (start - first)];
+    }
+
+    int window;
+    FrameCount first;
+    Vector<double> sums;
+};
+
+// The position whose following window most outweighs its preceding one, among
+// those followed by at least minimumAttackLevel of the loudest window.
+FrameCount findSteepestRise(const WindowEnergy& energy, FrameRange range) noexcept
+{
+    auto loudest = 0.0;
+
+    for (auto position = range.start; position < range.end(); ++position)
+        loudest = std::max(loudest, energy.getAfter(position));
+
+    auto floor = silenceLevel * energy.getWindow();
+    auto best = range.start;
+    auto bestRatio = 0.0;
+
+    for (auto position = range.start; position < range.end(); ++position)
+    {
+        auto after = energy.getAfter(position);
+        auto ratio = (after + floor) / (energy.getBefore(position) + floor);
+
+        if (after >= minimumAttackLevel * loudest && ratio > bestRatio)
+        {
+            best = position;
+            bestRatio = ratio;
+        }
+    }
+
+    return best;
+}
+
+// The first sample near a rise that stands clearly above the level before it,
+// which places the attack to the sample; the rise itself when none does, as
+// when the attack starts over a louder tail.
+FrameCount findFirstLoudSample(Span<const float> audio,
+                               const WindowEnergy& energy,
+                               FrameCount rise) noexcept
+{
+    auto background = energy.getMeanPowerBefore(rise) + silenceLevel;
+    auto halfWindow = energy.getWindow() / 2;
+
+    for (auto position = rise - halfWindow; position <= rise + halfWindow;
+         ++position)
+    {
+        auto sample = getSample(audio, position);
+
+        if (sample * sample > loudSampleRatio * background)
+            return position;
+    }
+
+    return rise;
 }
 } // namespace
 
@@ -158,16 +260,11 @@ Vector<float> getSpectralFlux(Span<const float> audio, const OnsetSettings& sett
                               Span<float>(frame).subspan(first - start));
         fft.forwardMagnitudes(frame, magnitudes);
 
-        auto rise = 0.f;
+        for (auto& magnitude: magnitudes)
+            magnitude = std::log1p(scale * magnitude);
 
-        for (auto bin = 0; bin < magnitudes.size(); ++bin)
-        {
-            auto compressed = std::log1p(scale * magnitudes[bin]);
-            rise += std::max(0.f, compressed - previous[bin]);
-            previous[bin] = compressed;
-        }
-
-        flux[index] = rise;
+        flux[index] = getRiseOverNeighbours(magnitudes, previous);
+        std::swap(magnitudes, previous);
     }
 
     return flux;
@@ -180,14 +277,9 @@ FrameCount findAttackStart(Span<const float> audio,
     if (searchRange.empty())
         return searchRange.start;
 
-    auto energy = getTrailingEnergy(audio, searchRange, energyWindowLength);
-    auto peak = std::ranges::max_element(energy);
-    auto quietest = std::min_element(energy.begin(), peak + 1);
-    auto threshold = *quietest + attackThreshold * (*peak - *quietest);
-    auto attack = std::find_if(
-        quietest, peak + 1, [threshold](float value) { return value > threshold; });
-
-    return searchRange.start + (attack - energy.begin());
+    auto energy = WindowEnergy(audio, searchRange, std::max(1, energyWindowLength));
+    auto rise = findSteepestRise(energy, searchRange);
+    return findFirstLoudSample(audio, energy, rise);
 }
 
 Vector<Onset> detectOnsets(Span<const float> audio,
@@ -229,7 +321,8 @@ Vector<Onset> detectOnsets(Span<const float> audio,
 Vector<Onset> detectOnsets(const MS::MSampler::Sample& source,
                            const OnsetSettings& settings)
 {
-    return detectOnsets(mixToMono(source), source.getSampleRate(), settings);
+    auto mono = mixToMono(source);
+    return detectOnsets(mono, source.getSampleRate(), settings);
 }
 
 Vector<float> mixToMono(const MS::MSampler::Sample& source)

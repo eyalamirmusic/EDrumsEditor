@@ -66,7 +66,7 @@ Vector<Hit> groupIntoHits(Span<const TrackOnsets> tracks,
         if (hits.empty()
             || onset.alignedPosition - hits.back().onsets.front().alignedPosition
                    > window)
-            hits.add({});
+            hits.create();
 
         hits.back().onsets.add(onset);
     }

@@ -39,9 +39,9 @@ struct OnsetSettings
 Vector<float> getSpectralFlux(Span<const float> audio,
                               const OnsetSettings& settings);
 
-// Where the attack inside the range starts: the first sample, after the
-// quietest point before the range's energy peak, whose short-window energy
-// rises clearly above that quiet level.
+// Where the attack inside the range starts: the sample where the energy of the
+// window after it most outweighs that of the window before it, among the
+// range's loud parts.
 FrameCount findAttackStart(Span<const float> audio,
                            FrameRange searchRange,
                            int energyWindowLength);
