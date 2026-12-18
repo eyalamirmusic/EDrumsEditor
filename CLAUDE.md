@@ -104,6 +104,16 @@ CMake/                 Find modules (CPM), EDrumsTargetSetup.cmake
   (synchronous, any thread) and `AsyncPeakBuilder` (builds on the shared
   thread pool, reports progress and the finished `PeakCachePtr` on the message
   thread).
+- **Export** (on `Audio` and `Edit`, not `Session`, so it takes plain
+  inputs): `StemExport` (`exportStems`: a `StemExportRequest` of
+  `StemSource`s, the shared `EditList`, the project rate and
+  `StemExportOptions` becomes one WAV stem per drum track, guides untouched
+  when asked, 24-bit or float, one pool task per track, streamed in blocks to
+  a `.part` file renamed into place; refuses originals and existing files;
+  `StemExportMonitor` for progress and cancellation; `getStemFile` for the
+  naming), `StemWriting` (`writeStem`, one stem) and `AsyncStemExporter`
+  (progress and per-stem `StemResult`s on the message thread, the
+  `AsyncPeakBuilder` shape).
 - **Project**: `Track` (drum or guide), `SampleRate` (the project-rate rule and
   its message) and `Project` (import with the sample-rate check; drum tracks
   first, then guides; a track's index is its mixer channel).
