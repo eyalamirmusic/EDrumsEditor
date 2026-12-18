@@ -8,5 +8,6 @@ target_include_directories(edrums-test-support INTERFACE "${CMAKE_CURRENT_SOURCE
 target_link_libraries(edrums-test-support INTERFACE edrums-core)
 
 add_subdirectory(Core)
+add_subdirectory(Edit)
 add_subdirectory(Audio)
 add_subdirectory(Project)

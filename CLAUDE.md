@@ -73,6 +73,13 @@ CMake/                 Find modules (CPM), EDrumsTargetSetup.cmake
   `getIntersection`, `overlaps`, `shifted`, `clampPosition`, seconds/frames
   conversion), `Common.h` (aliases, the eacp and MakeASound umbrellas) and
   `TimeFormat` (positions and sample rates for display).
+- **Edit**: the drum group's shared edit (milestone 3's model). `Segment`
+  (source range, timeline start, fades), `EditList` (the sorted segments one
+  edit gives every drum track: split, move, fades, head and tail trims against
+  the source, `isValid`), equal-power `Fades`, `renderChannel` (realtime
+  render of a timeline block through a `SourceReader`, such as
+  `BufferSourceReader` over a `SourceAudio`'s buffer) and the generic
+  snapshot `UndoHistory<T>`. Depends on Core only, so Audio can use it.
 - **Audio**: `AudioFile` (`readWavFormat`, `loadWav` into `SourceAudio`, an
   `MSampler::SamplePtr`), `Mixing/ChannelSettings` (gain in dB, mute, solo, and
   the pure `getAudibleGain` rule), `Mixing/SourceRendering` (adds a source's
