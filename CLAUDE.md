@@ -92,6 +92,13 @@ CMake/                 Find modules (CPM), EDrumsTargetSetup.cmake
 - **Session**: `Session` ties a `Project` to an `AudioEngine`: imports, keeps
   the player's sources and channels in step, opens the device at the project
   rate, runs the transport.
+- **Timing** (on `Core` only): `TempoMap` (piecewise-constant tempo and meter
+  changes; quarter notes to and from seconds, frames and `BarPosition`s, each
+  computed from its own segment so nothing drifts; `TempoMap::fixed`),
+  `MidiTempoMap` (`makeTempoMap` / `loadMidiTempoMap` on MakeASound's MIDI
+  file and its `TempoMap`), `Grid` (a `GridDivision`'s lines with bar and beat
+  kinds over a `FrameRange`, the nearest line, swing) and `BarFormat`
+  ("12.3.2"). Musical positions are quarter notes from the song's start.
 
 Where later milestones go: the shared edit list (milestone 3) becomes its own
 module between `Project` and the player, replacing `addSourceToOutput`'s plain
