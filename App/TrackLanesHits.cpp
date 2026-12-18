@@ -132,10 +132,10 @@ void TrackLanes::finishHitDrag()
     repaint();
 }
 
-void TrackLanes::paintHits(UI::Graphics& g, int lane, UI::Rect bounds)
+void TrackLanes::paintHits(UI::Graphics& g, int lane, UI::Rect laneBounds)
 {
-    auto strip = getMarkerStrip(bounds);
-    auto area = getLaneArea(bounds);
+    auto strip = getMarkerStrip(laneBounds);
+    auto area = getLaneArea(laneBounds);
 
     g.setColour(TimelineColours::getMarkerStrip());
     g.fillRect(strip);
@@ -165,10 +165,10 @@ void TrackLanes::paintHits(UI::Graphics& g, int lane, UI::Rect bounds)
     }
 }
 
-void TrackLanes::paintQuantizePreview(UI::Graphics& g, int lane, UI::Rect bounds)
+void TrackLanes::paintQuantizePreview(UI::Graphics& g, int lane, UI::Rect laneBounds)
 {
-    auto strip = getMarkerStrip(bounds);
-    auto area = getLaneArea(bounds);
+    auto strip = getMarkerStrip(laneBounds);
+    auto area = getLaneArea(laneBounds);
     auto y = strip.y - arrowHeadSize - 2.f;
 
     for (auto& move: quantizePreview)

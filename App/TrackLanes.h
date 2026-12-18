@@ -89,15 +89,15 @@ private:
     void finishDrag();
 
     UI::Rect getLaneBounds(int lane) const;
-    void paintLane(UI::Graphics& g, Lane& lane, UI::Rect bounds);
+    void paintLane(UI::Graphics& g, Lane& lane, UI::Rect laneBounds);
     void paintGrid(UI::Graphics& g);
-    void paintWaveform(UI::Graphics& g, Lane& lane, UI::Rect bounds);
-    void paintSegments(UI::Graphics& g, UI::Rect bounds);
+    void paintWaveform(UI::Graphics& g, Lane& lane, UI::Rect laneBounds);
+    void paintSegments(UI::Graphics& g, UI::Rect laneBounds);
     void paintSegment(UI::Graphics& g,
                       const Segment& segment,
                       bool isSelected,
-                      UI::Rect bounds);
-    void paintFades(UI::Graphics& g, const Segment& segment, UI::Rect bounds);
+                      UI::Rect laneBounds);
+    void paintFades(UI::Graphics& g, const Segment& segment, UI::Rect area);
 
     // A hit's handle being dragged, and how far so far.
     struct HitDrag
@@ -116,8 +116,8 @@ private:
 
     UI::Rect getMarkerStrip(UI::Rect laneBounds) const;
     UI::Rect getDrumLanesBounds() const;
-    void paintHits(UI::Graphics& g, int lane, UI::Rect bounds);
-    void paintQuantizePreview(UI::Graphics& g, int lane, UI::Rect bounds);
+    void paintHits(UI::Graphics& g, int lane, UI::Rect laneBounds);
+    void paintQuantizePreview(UI::Graphics& g, int lane, UI::Rect laneBounds);
     void paintQuantizeWarnings(UI::Graphics& g);
 
     const TimeAxis& axis;

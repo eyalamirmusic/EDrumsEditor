@@ -98,41 +98,41 @@ void TrackLanes::paint(UI::Graphics& g)
 
     for (auto index = 0; index < lanes.size(); ++index)
     {
-        auto bounds = getLaneBounds(index);
+        auto laneBounds = getLaneBounds(index);
 
-        if (bounds.intersects(getLocalBounds()))
-            paintLane(g, *lanes[index], bounds);
+        if (laneBounds.intersects(getLocalBounds()))
+            paintLane(g, *lanes[index], laneBounds);
     }
 
     paintGrid(g);
 
     for (auto index = 0; index < lanes.size(); ++index)
     {
-        auto bounds = getLaneBounds(index);
+        auto laneBounds = getLaneBounds(index);
 
-        if (!bounds.intersects(getLocalBounds()))
+        if (!laneBounds.intersects(getLocalBounds()))
             continue;
 
-        paintWaveform(g, *lanes[index], bounds);
+        paintWaveform(g, *lanes[index], laneBounds);
 
         if (lanes[index]->kind == TrackKind::Drum)
         {
-            paintSegments(g, bounds);
-            paintHits(g, index, bounds);
-            paintQuantizePreview(g, index, bounds);
+            paintSegments(g, laneBounds);
+            paintHits(g, index, laneBounds);
+            paintQuantizePreview(g, index, laneBounds);
         }
     }
 
     paintQuantizeWarnings(g);
 }
 
-void TrackLanes::paintLane(UI::Graphics& g, Lane& lane, UI::Rect bounds)
+void TrackLanes::paintLane(UI::Graphics& g, Lane& lane, UI::Rect laneBounds)
 {
     g.setColour(TimelineColours::getLaneBackground(lane.kind));
-    g.fillRect(bounds);
+    g.fillRect(laneBounds);
 
     g.setColour(TimelineColours::getLaneSeparator());
-    g.fillRect(bounds.fromBottom(1.f));
+    g.fillRect(laneBounds.fromBottom(1.f));
 }
 
 void TrackLanes::paintGrid(UI::Graphics& g)
@@ -147,13 +147,13 @@ void TrackLanes::paintGrid(UI::Graphics& g)
     }
 }
 
-void TrackLanes::paintWaveform(UI::Graphics& g, Lane& lane, UI::Rect bounds)
+void TrackLanes::paintWaveform(UI::Graphics& g, Lane& lane, UI::Rect laneBounds)
 {
     auto& peaks =
         lane.peaks.update(lane.cache, getSegmentsDrawn(lane), axis.getColumns());
     auto origin = axis.getColumnsOrigin();
-    auto centre = bounds.center().y;
-    auto halfHeight = bounds.h / 2.f - waveformPadding;
+    auto centre = laneBounds.center().y;
+    auto halfHeight = laneBounds.h / 2.f - waveformPadding;
 
     g.setColour(TimelineColours::getWaveform(lane.kind));
 
@@ -171,18 +171,18 @@ void TrackLanes::paintWaveform(UI::Graphics& g, Lane& lane, UI::Rect bounds)
     }
 }
 
-void TrackLanes::paintSegments(UI::Graphics& g, UI::Rect bounds)
+void TrackLanes::paintSegments(UI::Graphics& g, UI::Rect laneBounds)
 {
     auto& segments = getShownEdit().getSegments();
 
     for (auto index = 0; index < segments.size(); ++index)
-        paintSegment(g, segments[index], index == selectedSegment, bounds);
+        paintSegment(g, segments[index], index == selectedSegment, laneBounds);
 }
 
 void TrackLanes::paintSegment(UI::Graphics& g,
                               const Segment& segment,
                               bool isSelected,
-                              UI::Rect bounds)
+                              UI::Rect laneBounds)
 {
     auto left = axis.frameToX(segment.timelineStart);
     auto right = axis.frameToX(segment.getTimelineEnd());
@@ -190,7 +190,7 @@ void TrackLanes::paintSegment(UI::Graphics& g,
     if (right < 0.f || left > getWidth())
         return;
 
-    auto area = UI::Rect {left, bounds.y, right - left, bounds.h - 1.f};
+    auto area = UI::Rect {left, laneBounds.y, right - left, laneBounds.h - 1.f};
 
     g.setColour(isSelected ? TimelineColours::getSelectedSegment()
                            : TimelineColours::getSegment());
