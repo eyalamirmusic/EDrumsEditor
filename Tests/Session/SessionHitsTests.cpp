@@ -4,6 +4,7 @@
 
 #include <NanoTest/NanoTest.h>
 
+#include <algorithm>
 #include <cstdlib>
 
 using namespace nano;
@@ -32,11 +33,60 @@ TestKit makeLooseKit()
     return makeKit(kicks, snares, (numHits + 2) * beat);
 }
 
-// A session with the loose kit's kick, snare and overhead imported from WAV
-// files, a fixed 120 bpm and a grid on the beat.
+constexpr auto eighth = beat / 2;
+constexpr auto numGrooveEighths = 32;
+
+// A frame offset 5 to 15 ms early or late, as a drummer plays off the grid.
+int getHumanTimingError(eacp::Random& random)
+{
+    auto error = random.get(toFrames(0.005), toFrames(0.015));
+    return random.get(0, 1) == 0 ? -error : error;
+}
+
+// Four bars of a rock beat at 120 bpm from beat 2 on, every instrument a
+// little off the grid on its own: a hi-hat on every eighth, the kick on 1 and
+// 3 and the snare on 2 and 4.
+TestKit makeGrooveKit()
+{
+    auto length = (numGrooveEighths + 4) * eighth;
+    auto kick = Vector<float>(length);
+    auto snare = Vector<float>(length);
+    auto hat = Vector<float>(length);
+    auto random = eacp::Random(7);
+
+    for (auto index = 0; index < numGrooveEighths; ++index)
+    {
+        auto position = beat + index * eighth;
+        auto seed = (unsigned) index + 1;
+
+        addNoiseBurst(hat, position + getHumanTimingError(random), 0.3f, seed, 0.01);
+
+        if (index % 8 == 0)
+            addThump(kick, position + getHumanTimingError(random), 0.9f);
+        else if (index % 8 == 4)
+            addNoiseBurst(
+                snare, position + getHumanTimingError(random), 0.7f, seed + 100);
+    }
+
+    addNoiseFloor(kick, 0.0005f, 11);
+    addNoiseFloor(snare, 0.0005f, 12);
+    addNoiseFloor(hat, 0.0005f, 13);
+
+    return {
+        .audio = {makeDrumSource(kick), makeDrumSource(snare), makeDrumSource(hat)},
+        .tracks = {{.role = DrumRole::Kick},
+                   {.role = DrumRole::Snare},
+                   {.role = DrumRole::HiHat}}};
+}
+
+// A session with a kit's tracks imported from WAV files, a fixed 120 bpm and a
+// grid at the division: by default the loose kit's kick, snare and overhead,
+// on the beat.
 struct KitSession
 {
-    KitSession()
+    explicit KitSession(TestKit kitToUse = makeLooseKit(),
+                        GridDivision division = GridDivision::Beat)
+        : kit(std::move(kitToUse))
     {
         auto paths = Vector<FilePath>();
 
@@ -52,7 +102,7 @@ struct KitSession
             session.setTrackRole(track, kit.tracks[track].role);
 
         session.setTempoMap(TempoMap::fixed(120.0));
-        session.setGridSettings({.division = GridDivision::Beat});
+        session.setGridSettings({.division = division});
     }
 
     bool detect()
@@ -67,7 +117,7 @@ struct KitSession
             [&] { return !session.isDetectingHits(); }, bound);
     }
 
-    TestKit kit = makeLooseKit();
+    TestKit kit;
     Vector<eacp::TemporaryFile> files;
     Session session {AudioOutput::None};
 };
@@ -219,5 +269,36 @@ auto tSaveLoad = test("SessionHits/saveAndLoadKeepHitEditsAndQuantizeSettings") 
     check(loaded.getProject().getQuantizeSettings().strength == 0.5);
     check(!loaded.canUndo());
     check(!loaded.hasUnsavedChanges());
+};
+
+int countGaps(const Session& session)
+{
+    return (int) std::ranges::count(session.getQuantizeWarnings(),
+                                    QuantizeWarningKind::FillTooLong,
+                                    &QuantizeWarning::kind);
+}
+
+auto tLooseGroove =
+    test("SessionHits/quantizingALooseGrooveFillsGapsUpToTheMaxFill") = []
+{
+    auto fixture = KitSession(makeGrooveKit(), GridDivision::Sixteenth);
+    auto& session = fixture.session;
+    fixture.detect();
+
+    auto preview = session.previewQuantize();
+    check(preview.size() == numGrooveEighths);
+
+    for (auto& hit: preview)
+        check(std::llabs(hit.offset) <= toFrames(0.016));
+
+    check(session.quantize());
+    check(countGaps(session) == 0);
+
+    auto settings = session.getProject().getQuantizeSettings();
+    settings.maxFillLength = toFrames(0.01);
+    session.setQuantizeSettings(settings);
+
+    check(session.quantize());
+    check(countGaps(session) > 0);
 };
 } // namespace SessionHitsTests
