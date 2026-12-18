@@ -1,0 +1,138 @@
+# CLAUDE.md
+
+Guidance for Claude Code in this repository.
+
+## Project
+
+EDrumsEditor is a C++20 desktop app for editing and quantizing multitrack drum
+recordings. `plan.md` is the product plan and its milestones; build only what
+the current milestone asks for, and lay code out so the next ones slot in.
+
+It is built on two libraries, and uses them rather than re-implementing what
+they already do:
+
+- **eacp** (`eacp-core`, `eacp-ui`): app lifecycle, windows, the GPU component
+  UI and its widgets, file drag-and-drop (`UI::FileDropTarget`), file choosers
+  (`Apps::chooseFilesAsync`), alerts (`Apps::showAlert`), timers, threads,
+  strings and files. Read `eacp/Docs/Toolbox.md` before writing any helper.
+- **MakeASound**: the audio device (`DeviceManager`, `Engine`, `Processor`),
+  WAV reading and writing (`MakeASoundFiles`: `WavReader`, `WavWriter`,
+  `FileSource`, `FileSink`), immutable audio-thread-safe samples
+  (`MSampler::Sample`, `loadWav`, `makeMessageThreadPtr`), realtime helpers
+  (`SPSCQueue`, `Smoother`), MIDI files and `TempoMap`.
+
+## Build
+
+Develop in the workspace `~/Code/EDrumsWorkspace`, which builds eacp,
+MakeASound and EDrumsEditor from sibling checkouts. **Configure from the
+workspace root, never from this directory**: configuring here fetches eacp and
+MakeASound from GitHub instead of using the local checkouts.
+
+```bash
+cd ~/Code/EDrumsWorkspace
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
+cmake --build build
+ctest --test-dir build --output-on-failure
+```
+
+The app is `build/EDrumsEditor/App/EDrumsEditor.app` (macOS) or
+`build\EDrumsEditor\App\EDrumsEditor.exe` (Windows). A standalone build of this
+repo alone (CI, another machine) works the same from this directory and fetches
+the dependencies at the `GIT_TAG`s in `CMake/Find*.cmake`.
+
+Options: `EDRUMS_ENABLE_TESTS`, `EDRUMS_ENABLE_APP` (both ON),
+`EDRUMS_UNITY_BUILD` (OFF; keep it off so `compile_commands.json` stays per
+file).
+
+## Layout
+
+```
+Lib/EDrums/<Module>/   one static library per module, target edrums-<module>
+App/                   the app: Main.cpp and its UI components
+Tests/<Module>/        one NanoTest executable per module, <Module>Tests
+Tests/TestSupport/     helpers the suites share (test buffers, WAV files)
+CMake/                 Find modules (CPM), EDrumsTargetSetup.cmake
+```
+
+- A module is declared with `edrums_add_module(<Module> SOURCES ... PUBLIC ...)`
+  (`CMake/EDrumsTargetSetup.cmake`). The include root is `Lib/`: consumers write
+  `#include <EDrums/Audio/Audio.h>`; inside a module, include siblings as
+  `"Name.h"` and other folders as `"../Folder/Name.h"`. Every source file is
+  listed in its module's `CMakeLists.txt`.
+- Modules depend in one direction: `Core` <- `Audio` <- `Project` <- `Session`.
+  Model and engine logic live in `Lib` with no UI so they are testable; UI lives
+  in `App`.
+- Namespace `EDrums` (the app's components in `EDrums::App`). `MS` is
+  `MakeASound`. Shared aliases (`Vector`, `Span`, `OwningPointer`, `FilePath`,
+  `FrameCount`) are in `Core/Utils/Common.h`; add new ones there.
+
+### Modules
+
+- **Core**: `Common.h` (aliases, the eacp and MakeASound umbrellas) and
+  `TimeFormat` (positions and sample rates for display).
+- **Audio**: `AudioFile` (`readWavFormat`, `loadWav` into `SourceAudio`, an
+  `MSampler::SamplePtr`), `Mixing/ChannelSettings` (gain in dB, mute, solo, and
+  the pure `getAudibleGain` rule), `Mixing/SourceRendering` (adds a source's
+  frames into an output with a smoothed gain), `Engine/MultitrackPlayer` (the
+  `MS::Processor` that plays every source from one shared position) and
+  `Engine/AudioEngine` (the player on the default output device).
+- **Project**: `Track` (drum or guide), `SampleRate` (the project-rate rule and
+  its message) and `Project` (import with the sample-rate check; drum tracks
+  first, then guides; a track's index is its mixer channel).
+- **Session**: `Session` ties a `Project` to an `AudioEngine`: imports, keeps
+  the player's sources and channels in step, opens the device at the project
+  rate, runs the transport.
+
+Where later milestones go: the shared edit list (milestone 3) becomes its own
+module between `Project` and the player, replacing `addSourceToOutput`'s plain
+read with a segment-aware one; the timeline, waveform peak cache, transients,
+quantize and export each get their own module.
+
+## Realtime rules
+
+- The audio callback (`Processor::process`, everything it calls) never
+  allocates, locks, frees or throws. Mark it `noexcept`.
+- The message thread talks to the audio thread through a MakeASound
+  `SPSCQueue` of commands, as `MultitrackPlayer` does; the audio thread
+  publishes state back through atomics.
+- Anything the audio thread holds by `shared_ptr` is made with
+  `MS::MSampler::makeMessageThreadPtr` (or is an `MSampler::Sample`), so the
+  audio thread never drops the last reference.
+
+## Code style
+
+The eacp and MakeASound style:
+
+- Modern C++20 and RAII. `auto` for every variable, never for function return
+  types.
+- No comments unless they are needed: name functions so the code documents
+  itself. Header comments describe what a class or function promises, threads
+  included.
+- Everything that does not allocate is `noexcept`. Sizes and indices are `int`;
+  frame positions and lengths are `FrameCount`.
+- Give `std::function` members a no-op default so call sites invoke them
+  without null checks.
+- Prefer eacp/MakeASound helpers and types (`Vector`, `OwnedVector`,
+  `Strings::format`, `FilePath`, `TemporaryFile`, `Maths::nearlyEqual`) over
+  hand-rolled ones and over the std equivalents.
+- Platform-specific code goes in per-platform files (`Name-macOS.mm`,
+  `Name-Windows.cpp`) selected in CMake, never `#if` in shared code.
+- `.clang-format`: Allman, 4 spaces, 85 columns, pointer left. Run
+  `clang-format -i` on every edited file.
+
+## Tests
+
+NanoTest, one executable per module, every case registered with CTest. A case
+is named `Group/whatItChecks`. Test sources keep their helpers inside a
+namespace named after the file so a unity build never collides. Tests that need
+files write them with `TestSupport/TestAudio.h` (`writeWav`,
+`writeConstantWav`) into `eacp::TemporaryFile`s, since ctest runs cases in
+parallel processes.
+
+## Git
+
+- Commit messages are plain sentences in the past tense ("Added ...",
+  "Fixed ..."), with no attribution lines.
+- Claude must never be the author, committer or co-author of a commit, and
+  never adds a `Co-Authored-By` or "Generated with" line.
+- Commit and push only when the user asks.
