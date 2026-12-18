@@ -1,0 +1,45 @@
+#include "TrackList.h"
+
+namespace EDrums::App
+{
+void TrackList::setTracks(const Vector<Track>& tracks)
+{
+    removeAllRows();
+
+    for (auto index = 0; index < tracks.size(); ++index)
+        addRow(tracks[index], index);
+
+    resized();
+}
+
+float TrackList::getPreferredHeight() const
+{
+    return (float) rows.size() * TrackRow::preferredHeight;
+}
+
+void TrackList::resized()
+{
+    auto area = getLocalBounds();
+
+    for (auto& row: rows)
+        row->setBounds(area.removeFromTop(TrackRow::preferredHeight));
+}
+
+void TrackList::removeAllRows()
+{
+    for (auto& row: rows)
+        removeChildComponent(*row);
+
+    rows.clear();
+}
+
+void TrackList::addRow(const Track& track, int trackIndex)
+{
+    auto& row = rows.createNew(track);
+
+    row.onMixChange = [this, trackIndex](const ChannelSettings& mix)
+    { onMixChange(trackIndex, mix); };
+
+    addAndMakeVisible(row);
+}
+} // namespace EDrums::App
