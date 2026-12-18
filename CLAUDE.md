@@ -68,7 +68,10 @@ CMake/                 Find modules (CPM), EDrumsTargetSetup.cmake
 
 ### Modules
 
-- **Core**: `Common.h` (aliases, the eacp and MakeASound umbrellas) and
+- **Core**: `Types/Frames.h` (the shared time vocabulary every module builds
+  on: `FrameCount`, `FrameRange` = `eacp::Range<FrameCount>`, `makeFrameRange`,
+  `getIntersection`, `overlaps`, `shifted`, `clampPosition`, seconds/frames
+  conversion), `Common.h` (aliases, the eacp and MakeASound umbrellas) and
   `TimeFormat` (positions and sample rates for display).
 - **Audio**: `AudioFile` (`readWavFormat`, `loadWav` into `SourceAudio`, an
   `MSampler::SamplePtr`), `Mixing/ChannelSettings` (gain in dB, mute, solo, and

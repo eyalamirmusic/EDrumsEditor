@@ -5,7 +5,7 @@
 #include <MakeASound/Files/MakeASoundFiles.h>
 #include <MakeASound/MSampler/MSampler.h>
 
-#include <cstdint>
+#include "../Types/Frames.h"
 
 namespace EDrums
 {
@@ -20,7 +20,4 @@ using eacp::Callback;
 using eacp::FilePath;
 
 namespace MS = MakeASound;
-
-// A position or a length in sample frames, at the project's sample rate.
-using FrameCount = std::int64_t;
 } // namespace EDrums

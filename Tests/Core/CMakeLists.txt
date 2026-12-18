@@ -1,3 +1,5 @@
 nano_add_executable(CoreTests
-        SOURCES TimeFormatTests.cpp
+        SOURCES
+        FramesTests.cpp
+        TimeFormatTests.cpp
         TARGETS edrums-core)
