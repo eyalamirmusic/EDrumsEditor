@@ -1,0 +1,88 @@
+#include "Project.h"
+
+namespace EDrums
+{
+namespace
+{
+std::string describeUnreadableFile(const FilePath& file)
+{
+    return eacp::Strings::format("{} could not be read as a WAV file.",
+                                 file.fileName());
+}
+} // namespace
+
+ImportResult Project::importWav(const FilePath& file, TrackKind kind)
+{
+    auto format = readWavFormat(file);
+
+    if (!format)
+        return {describeUnreadableFile(file)};
+
+    if (matchSampleRate(sampleRate, format->sampleRate) == SampleRateMatch::Mismatch)
+        return {describeSampleRateMismatch(
+            file.fileName(), format->sampleRate, *sampleRate)};
+
+    auto audio = loadWav(file);
+
+    if (audio == nullptr)
+        return {describeUnreadableFile(file)};
+
+    sampleRate = audio->getSampleRate();
+    addTrack({.name = file.stem(), .kind = kind, .file = file, .audio = audio});
+
+    return {};
+}
+
+Vector<std::string> Project::importWavs(Span<const FilePath> files, TrackKind kind)
+{
+    auto errors = Vector<std::string>();
+
+    for (auto& file: files)
+    {
+        auto result = importWav(file, kind);
+
+        if (!result.succeeded())
+            errors.add(result.error);
+    }
+
+    return errors;
+}
+
+void Project::setTrackMix(int index, const ChannelSettings& mix)
+{
+    tracks[index].mix = mix;
+}
+
+SourceList Project::getSources() const
+{
+    auto sources = SourceList();
+
+    for (auto& track: tracks)
+        sources.add(track.audio);
+
+    return sources;
+}
+
+FrameCount Project::getLength() const
+{
+    return getLongestLength(getSources());
+}
+
+int Project::getInsertionIndex(TrackKind kind) const noexcept
+{
+    if (kind == TrackKind::Guide)
+        return tracks.size();
+
+    auto index = 0;
+
+    while (index < tracks.size() && tracks[index].kind == TrackKind::Drum)
+        ++index;
+
+    return index;
+}
+
+void Project::addTrack(const Track& track)
+{
+    tracks.insert(getInsertionIndex(track.kind), track);
+}
+} // namespace EDrums
