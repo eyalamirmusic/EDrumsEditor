@@ -116,6 +116,16 @@ CMake/                 Find modules (CPM), EDrumsTargetSetup.cmake
   `Hits/` (`groupIntoHits`, `HitSettings`, and the pure edits `addHit`,
   `removeHit`, `nudgeHit`, `setTriggerTrack`) and `Analysis/TransientAnalysis`
   (`analyseTransients`: every track in parallel on eacp's thread pool).
+- **Quantize** (on `Edit` and `Timing`): `QuantizeSettings` (strength, capture
+  window, crossfade, longest fill, minimum segment length, all in frames;
+  `getDefaultQuantizeSettings`), `QuantizeAnchor` (a hit's cut and onset in
+  source frames; the hits module adapts to it), `getQuantizeOffset` and the
+  pure `quantize` (slices at each cut, moves each hit's onset toward its grid
+  line, fills or trims the earlier tail with its own audio and crossfades in
+  the hit's pre-roll; joins between hits that moved alike stay bit-exact) with
+  its `QuantizeWarning`s (double hit, fill too long, hit too close). Segment
+  cutting and tail moves reuse `getHeadUpTo`, `getTailFrom` and
+  `withTimelineEnd` from `Edit/Model/Segment.h`.
 
 Where later milestones go: the shared edit list (milestone 3) becomes its own
 module between `Project` and the player, replacing `addSourceToOutput`'s plain

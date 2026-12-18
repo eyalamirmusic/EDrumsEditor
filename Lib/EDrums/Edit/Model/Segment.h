@@ -56,4 +56,18 @@ bool isValid(const Segment& segment, FrameCount sourceLength) noexcept;
 // The segment with each fade clamped into it, the fade-out to what the fade-in
 // leaves.
 Segment withFadesClamped(Segment segment) noexcept;
+
+// The segment's frames before a timeline frame inside it. It keeps its fade-in,
+// shortened to fit, and loses its fade-out, so the cut adds no fade.
+Segment getHeadUpTo(Segment segment, FrameCount timelineFrame) noexcept;
+
+// The segment's frames from a timeline frame inside it. It keeps its fade-out,
+// shortened to fit, and loses its fade-in, so the cut adds no fade.
+Segment getTailFrom(Segment segment, FrameCount timelineFrame) noexcept;
+
+// The segment ending at a timeline frame, playing more or less of its source
+// from the same start: limited to the source there is and to at least one frame.
+Segment withTimelineEnd(Segment segment,
+                        FrameCount timelineEnd,
+                        FrameCount sourceLength) noexcept;
 } // namespace EDrums

@@ -35,4 +35,33 @@ Segment withFadesClamped(Segment segment) noexcept
         clampPosition(segment.fadeOut, segment.getLength() - segment.fadeIn);
     return segment;
 }
+
+Segment getHeadUpTo(Segment segment, FrameCount timelineFrame) noexcept
+{
+    segment.source.length = timelineFrame - segment.timelineStart;
+    segment.fadeOut = 0;
+    return withFadesClamped(segment);
+}
+
+Segment getTailFrom(Segment segment, FrameCount timelineFrame) noexcept
+{
+    auto headLength = timelineFrame - segment.timelineStart;
+
+    segment.source =
+        makeFrameRange(segment.source.start + headLength, segment.source.end());
+    segment.timelineStart = timelineFrame;
+    segment.fadeIn = 0;
+    return withFadesClamped(segment);
+}
+
+Segment withTimelineEnd(Segment segment,
+                        FrameCount timelineEnd,
+                        FrameCount sourceLength) noexcept
+{
+    auto availableSource = sourceLength - segment.source.start;
+    auto length = timelineEnd - segment.timelineStart;
+
+    segment.source.length = std::clamp(length, FrameCount {1}, availableSource);
+    return withFadesClamped(segment);
+}
 } // namespace EDrums

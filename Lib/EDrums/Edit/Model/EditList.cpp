@@ -14,24 +14,6 @@ bool startsBefore(const Segment& a, const Segment& b) noexcept
     return a.source.start < b.source.start;
 }
 
-Segment getHeadUpTo(Segment segment, FrameCount timelineFrame) noexcept
-{
-    segment.source.length = timelineFrame - segment.timelineStart;
-    segment.fadeOut = 0;
-    return withFadesClamped(segment);
-}
-
-Segment getTailFrom(Segment segment, FrameCount timelineFrame) noexcept
-{
-    auto headLength = timelineFrame - segment.timelineStart;
-
-    segment.source =
-        makeFrameRange(segment.source.start + headLength, segment.source.end());
-    segment.timelineStart = timelineFrame;
-    segment.fadeIn = 0;
-    return withFadesClamped(segment);
-}
-
 bool isListed(Span<const int> indices, int index) noexcept
 {
     return std::ranges::find(indices, index) != indices.end();
@@ -177,11 +159,7 @@ FrameCount EditList::setTimelineEnd(int index, FrameCount timelineEnd)
         return 0;
 
     auto& segment = getSegment(index);
-    auto availableSource = sourceLength - segment.source.start;
-    auto length = timelineEnd - segment.timelineStart;
-
-    segment.source.length = std::clamp(length, FrameCount {1}, availableSource);
-    segment = withFadesClamped(segment);
+    segment = withTimelineEnd(segment, timelineEnd, sourceLength);
     return segment.getTimelineEnd();
 }
 

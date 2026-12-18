@@ -80,4 +80,22 @@ auto tClampsFades = test("Segment/clampsFadesIntoItsLength") = []
     check(withFadesClamped(makeSegment(0, 100, 0, 500, 0)).fadeIn == 100);
     check(withFadesClamped(makeSegment(0, 100, 0, -5, -5)).fadeOut == 0);
 };
+
+auto tHeadAndTail = test("Segment/cutsIntoAHeadAndATailWithoutNewFades") = []
+{
+    auto segment = makeSegment(100, 50, 30, 20, 20);
+
+    check(getHeadUpTo(segment, 40) == makeSegment(100, 10, 30, 10, 0));
+    check(getTailFrom(segment, 40) == makeSegment(110, 40, 40, 0, 20));
+};
+
+auto tTimelineEnd = test("Segment/movesItsEndWithinTheSource") = []
+{
+    auto segment = makeSegment(100, 50, 30, 0, 40);
+
+    check(withTimelineEnd(segment, 100, 200) == makeSegment(100, 70, 30, 0, 40));
+    check(withTimelineEnd(segment, 50, 200) == makeSegment(100, 20, 30, 0, 20));
+    check(withTimelineEnd(segment, 500, 200).getLength() == 100);
+    check(withTimelineEnd(segment, 0, 200).getLength() == 1);
+};
 } // namespace SegmentTests
