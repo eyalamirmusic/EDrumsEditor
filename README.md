@@ -22,6 +22,6 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-CPM fetches eacp, MakeASound and their dependencies on the first configure. For
-development against local eacp and MakeASound checkouts, build from a workspace
-that sets `CPM_eacp_SOURCE` and `CPM_MakeASound_SOURCE` (see `CLAUDE.md`).
+CPM fetches eacp, MakeASound and their dependencies on the first configure. The
+app is `build/App/EDrumsEditor.app` on macOS and `build\App\EDrumsEditor.exe`
+on Windows.

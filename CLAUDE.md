@@ -23,27 +23,25 @@ they already do:
 
 ## Build
 
-Develop in the workspace `~/Code/EDrumsWorkspace`, which builds eacp,
-MakeASound and EDrumsEditor from sibling checkouts. **Configure from the
-workspace root, never from this directory**: configuring here fetches eacp and
-MakeASound from GitHub instead of using the local checkouts.
-
-Miro (JSON reflection) is a workspace sibling too, `Miro` on `main`, set with
-`CPM_Miro_SOURCE`. EDrumsEditor has no Find module for it: eacp and MakeASound
-each fetch it under CPM name `Miro`, `eacp-core` links it publicly, and the
-override makes both use the one checkout.
+Build from this directory. CPM fetches eacp and MakeASound (both `develop`)
+at the `GIT_TAG`s in `CMake/Find*.cmake` on the first configure; neither is
+modified for this project.
 
 ```bash
-cd ~/Code/EDrumsWorkspace
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
 cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-The app is `build/EDrumsEditor/App/EDrumsEditor.app` (macOS) or
-`build\EDrumsEditor\App\EDrumsEditor.exe` (Windows). A standalone build of this
-repo alone (CI, another machine) works the same from this directory and fetches
-the dependencies at the `GIT_TAG`s in `CMake/Find*.cmake`.
+The app is `build/App/EDrumsEditor.app` (macOS) or
+`build\App\EDrumsEditor.exe` (Windows).
+
+Miro (JSON reflection, `main`) has no Find module here: eacp and MakeASound
+each fetch it under CPM name `Miro`, eacp first, so both share the one copy and
+`eacp-core` links it publicly.
+
+If a dependency ever needs local changes, set up a workspace with the
+`workspace` skill.
 
 Options: `EDRUMS_ENABLE_TESTS`, `EDRUMS_ENABLE_APP` (both ON),
 `EDRUMS_UNITY_BUILD` (OFF; keep it off so `compile_commands.json` stays per

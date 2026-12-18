@@ -1,7 +1,7 @@
 include(CPM)
 
-# Fetching MakeASound from git. In the development workspace
-# CPM_MakeASound_SOURCE points this at the sibling checkout instead.
+# Fetching MakeASound from git. Setting CPM_MakeASound_SOURCE points this at a
+# local checkout instead.
 #
 # As a dependency MakeASound builds its libraries alone: MAKEASOUND_BUILD_ALL
 # (apps, plug-ins, tools, tests) defaults to whether it is the top-level

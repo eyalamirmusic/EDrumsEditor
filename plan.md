@@ -14,7 +14,7 @@ An app for editing and quantizing multitrack drum recordings, built on eacp and 
 
 ## Starting point
 - Template: ESeq (a sequencer built on eacp and MakeASound). Reuse its CMake/CPM setup, Find modules, Lib + App + Tests layout and AudioEngine pattern.
-- Develop in a workspace containing eacp, MakeASound and EDrumsEditor, so all three build from the local checkouts (MSWorkspace is an example).
+- Builds standalone from this repository: CPM fetches eacp, MakeASound and Miro, which are used unmodified.
 - Already available:
   - from MakeASound: audio device I/O, WAV reading and writing, MIDI file parsing with a TempoMap
   - from eacp: native and GPU UI, file drag-and-drop, timers and threads
@@ -56,7 +56,7 @@ An app for editing and quantizing multitrack drum recordings, built on eacp and 
 - The project is saved as JSON that refers to the original WAV files.
 
 ## Milestones
-1. Skeleton: the workspace, an app window, WAV import with the sample-rate check, and multitrack playback with mute, solo and gain.
+1. Skeleton: the build setup, an app window, WAV import with the sample-rate check, and multitrack playback with mute, solo and gain.
 2. Timeline: waveforms, zoom and scroll, track headers, a tempo and grid ruler, and MIDI tempo-map import.
 3. Shared edit list: manual split, move and fades applied to all drum tracks at once, with undo.
 4. Transients: onset detection, grouping into hits, choosing the best track, and a UI for editing hits.
