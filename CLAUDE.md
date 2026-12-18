@@ -59,7 +59,8 @@ CMake/                 Find modules (CPM), EDrumsTargetSetup.cmake
   `#include <EDrums/Audio/Audio.h>`; inside a module, include siblings as
   `"Name.h"` and other folders as `"../Folder/Name.h"`. Every source file is
   listed in its module's `CMakeLists.txt`.
-- Modules depend in one direction: `Core` <- `Audio` <- `Project` <- `Session`.
+- Modules depend in one direction: `Core` <- `Edit` <- `Audio` <- `Project` <-
+  `Session`.
   Model and engine logic live in `Lib` with no UI so they are testable; UI lives
   in `App`.
 - Namespace `EDrums` (the app's components in `EDrums::App`). `MS` is
@@ -82,9 +83,13 @@ CMake/                 Find modules (CPM), EDrumsTargetSetup.cmake
   snapshot `UndoHistory<T>`. Depends on Core only, so Audio can use it.
 - **Audio**: `AudioFile` (`readWavFormat`, `loadWav` into `SourceAudio`, an
   `MSampler::SamplePtr`), `Mixing/ChannelSettings` (gain in dB, mute, solo, and
-  the pure `getAudibleGain` rule), `Mixing/SourceRendering` (adds a source's
-  frames into an output with a smoothed gain), `Engine/MultitrackPlayer` (the
-  `MS::Processor` that plays every source from one shared position) and
+  the pure `getAudibleGain` rule), `Mixing/SourceRendering` (source-to-output
+  channel mapping and per-frame gain helpers), `Engine/MultitrackPlayer` (the
+  `MS::Processor` that plays every source from one shared position: each
+  `PlayerSource` that `followsEdit` (drums) through the one shared `EditList`
+  via `renderChannel`, the rest (guides) as recorded; playback length is
+  `getPlaybackLength`), `Engine/TransportFade` (the few-ms equal-power fade
+  around play, stop and seek, so the transport never clicks) and
   `Engine/AudioEngine` (the player on the default output device).
 - **Peaks**: the waveform peak cache the timeline draws from. `PeakCache`
   (min, max and RMS mip levels per channel; exact `getPeak` for any source
@@ -98,8 +103,13 @@ CMake/                 Find modules (CPM), EDrumsTargetSetup.cmake
   its message) and `Project` (import with the sample-rate check; drum tracks
   first, then guides; a track's index is its mixer channel).
 - **Session**: `Session` ties a `Project` to an `AudioEngine`: imports, keeps
-  the player's sources and channels in step, opens the device at the project
-  rate, runs the transport.
+  the player's sources, channels and edit list in step, opens the device at the
+  project rate, runs the transport. It owns the drum edit in an
+  `UndoHistory<EditList>`, restarted when drum tracks are imported; every edit
+  (`splitAt`, `moveSegments`, `setSegmentFades`, `removeSegment`, or a whole
+  list through `applyEdit(list, description)`) is one undo step and reaches
+  the player at once. `AudioOutput::None` leaves the device closed so tests
+  render the player directly.
 - **Timing** (on `Core` only): `TempoMap` (piecewise-constant tempo and meter
   changes; quarter notes to and from seconds, frames and `BarPosition`s, each
   computed from its own segment so nothing drifts; `TempoMap::fixed`),
@@ -127,10 +137,9 @@ CMake/                 Find modules (CPM), EDrumsTargetSetup.cmake
   cutting and tail moves reuse `getHeadUpTo`, `getTailFrom` and
   `withTimelineEnd` from `Edit/Model/Segment.h`.
 
-Where later milestones go: the shared edit list (milestone 3) becomes its own
-module between `Project` and the player, replacing `addSourceToOutput`'s plain
-read with a segment-aware one; the timeline, waveform peak cache, transients,
-quantize and export each get their own module.
+Where later milestones go: the timeline, waveform peak cache, transients,
+quantize and export each get their own module; quantize hands its result to
+`Session::applyEdit`.
 
 ## Realtime rules
 
@@ -138,7 +147,10 @@ quantize and export each get their own module.
   allocates, locks, frees or throws. Mark it `noexcept`.
 - The message thread talks to the audio thread through a MakeASound
   `SPSCQueue` of commands, as `MultitrackPlayer` does; the audio thread
-  publishes state back through atomics.
+  publishes state back through atomics. Latest-value state (channel settings)
+  goes through lock-free atomics instead of the queue, and a command the queue
+  has no room for waits on the message thread until there is, so none is
+  dropped.
 - Anything the audio thread holds by `shared_ptr` is made with
   `MS::MSampler::makeMessageThreadPtr` (or is an `MSampler::Sample`), so the
   audio thread never drops the last reference.
