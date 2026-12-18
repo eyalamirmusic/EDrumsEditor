@@ -86,6 +86,14 @@ CMake/                 Find modules (CPM), EDrumsTargetSetup.cmake
   frames into an output with a smoothed gain), `Engine/MultitrackPlayer` (the
   `MS::Processor` that plays every source from one shared position) and
   `Engine/AudioEngine` (the player on the default output device).
+- **Peaks**: the waveform peak cache the timeline draws from. `PeakCache`
+  (min, max and RMS mip levels per channel; exact `getPeak` for any source
+  range, falling back to the samples when zoomed in), `PixelColumns` (which
+  frames each pixel column covers), `PeakSegment`/`addSegmentPeaks` (a source
+  range placed on the timeline, drawn into its columns), `buildPeakCache`
+  (synchronous, any thread) and `AsyncPeakBuilder` (builds on the shared
+  thread pool, reports progress and the finished `PeakCachePtr` on the message
+  thread).
 - **Project**: `Track` (drum or guide), `SampleRate` (the project-rate rule and
   its message) and `Project` (import with the sample-rate check; drum tracks
   first, then guides; a track's index is its mixer channel).
