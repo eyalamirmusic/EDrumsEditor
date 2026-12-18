@@ -20,6 +20,9 @@ bool areAllWavFiles(const Vector<std::string>& files)
 DropZone::DropZone(std::string captionToUse)
     : caption(std::move(captionToUse))
 {
+    // eacp components ignore the mouse unless they ask for it, and the click
+    // that opens the chooser lands here.
+    setInterceptsMouseClicks(true);
 }
 
 void DropZone::paint(UI::Graphics& g)
