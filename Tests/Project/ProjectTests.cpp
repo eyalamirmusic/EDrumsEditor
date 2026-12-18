@@ -155,4 +155,38 @@ auto tTempoMap = test("Project/storesTheTempoMap") = []
     check(project.getTempoMap().getTempoAt(0.0) == 90.0);
     check(project.getTempoMap().getTimeSignatureAt(0.0) == TimeSignature {6, 8});
 };
+
+auto tGuessesRole = test("Project/importGuessesTheRoleFromTheFileName") = []
+{
+    auto folder = eacp::TemporaryFile();
+    auto wav = writeConstantWav(48000.0);
+    auto snare = folder.sibling("Snare Top.wav");
+    eacp::Files::copyFile(wav.path(), snare);
+
+    auto project = Project();
+    project.importWav(snare, TrackKind::Drum);
+    eacp::Files::removeFile(snare);
+
+    check(project.getTracks()[0].name == "Snare Top");
+    check(project.getTracks()[0].role == DrumRole::Snare);
+};
+
+auto tQuantizeDefaults =
+    test("Project/quantizeSettingsDefaultToTheProjectRateUntilChosen") = []
+{
+    auto project = Project();
+    auto kick = writeConstantWav(48000.0);
+    project.importWav(kick.path(), TrackKind::Drum);
+
+    check(!project.getChosenQuantizeSettings().has_value());
+    check(project.getQuantizeSettings().crossfadeLength
+          == getDefaultQuantizeSettings(48000.0).crossfadeLength);
+
+    auto chosen = project.getQuantizeSettings();
+    chosen.strength = 0.5;
+    project.setQuantizeSettings(chosen);
+
+    check(project.getQuantizeSettings().strength == 0.5);
+    check(project.getGrid()->getSampleRate() == 48000.0);
+};
 } // namespace ProjectTests

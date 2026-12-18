@@ -105,10 +105,10 @@ auto tTrack = test("Conversion/trackKeepsItsKindRoleAndMix") = []
     auto track = Track {.name = "Snare Top",
                         .kind = TrackKind::Drum,
                         .file = "/Songs/One/Audio/Snare Top.wav",
-                        .mix = {.gainDecibels = -3.f}};
+                        .mix = {.gainDecibels = -3.f},
+                        .role = DrumRole::Snare};
 
-    auto document =
-        throughJSON(toDocument(track, DrumRole::Snare, {}, "/Songs/One/One.edrums"));
+    auto document = throughJSON(toDocument(track, "/Songs/One/One.edrums"));
 
     check(document.name == "Snare Top");
     check(document.kind == TrackKind::Drum);

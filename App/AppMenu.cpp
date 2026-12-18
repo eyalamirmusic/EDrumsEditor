@@ -4,6 +4,33 @@ namespace EDrums::App
 {
 namespace
 {
+Graphics::Menu makeFileMenu(MainView& view)
+{
+    using Graphics::MenuItem;
+
+    auto menu = Graphics::Menu("File");
+
+    menu.add(MenuItem::withAction(
+        "New", [&view] { view.newProject(); }, Graphics::commandKey("n")));
+    menu.add(MenuItem::withAction(
+        "Open...", [&view] { view.openProject(); }, Graphics::commandKey("o")));
+    menu.addSeparator();
+    menu.add(MenuItem::withAction(
+        "Save", [&view] { view.saveProject(); }, Graphics::commandKey("s")));
+    menu.add(MenuItem::withAction(
+        "Save As...",
+        [&view] { view.saveProjectAs(); },
+        Graphics::commandShiftKey("s")));
+    menu.addSeparator();
+    menu.add(MenuItem::withAction(
+        "Export Stems...",
+        [&view] { view.exportStems(); },
+        Graphics::commandKey("e"),
+        [&view] { return view.canExportStems(); }));
+
+    return menu;
+}
+
 Graphics::Menu makeEditMenu(MainView& view)
 {
     using Graphics::MenuItem;
@@ -53,6 +80,7 @@ Graphics::MenuBar makeMenuBar(MainView& view)
     auto bar = Graphics::MenuBar();
 
     bar.add(Graphics::standardApplicationMenu("EDrums Editor"));
+    bar.add(makeFileMenu(view));
     bar.add(makeEditMenu(view));
     bar.add(makeViewMenu(view.getTimeline()));
 

@@ -69,6 +69,8 @@ struct GridDocument
 };
 
 GridDocument toDocument(const Grid& grid) noexcept;
+GridDocument toDocument(const GridSettings& settings) noexcept;
+GridSettings fromDocument(const GridDocument& document) noexcept;
 Grid fromDocument(const GridDocument& document,
                   TempoMap tempoMap,
                   double sampleRate);

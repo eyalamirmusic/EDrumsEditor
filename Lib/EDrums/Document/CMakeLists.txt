@@ -4,8 +4,10 @@ edrums_add_module(Document
         SOURCES
         Files/FileReference.cpp
         Files/ProjectFile.cpp
+        Loading/ProjectLoading.cpp
         Loading/TrackLoading.cpp
         Model/EditDocument.cpp
+        Model/ProjectConversion.cpp
         Model/QuantizeDocument.cpp
         Model/TimingDocument.cpp
         Model/TrackDocument.cpp

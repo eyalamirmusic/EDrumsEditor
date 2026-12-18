@@ -50,11 +50,21 @@ TempoMap fromDocument(const TempoDocument& document)
 
 GridDocument toDocument(const Grid& grid) noexcept
 {
-    return {.division = grid.getDivision(), .swing = grid.getSwing()};
+    return toDocument(grid.getSettings());
+}
+
+GridDocument toDocument(const GridSettings& settings) noexcept
+{
+    return {.division = settings.division, .swing = settings.swing};
+}
+
+GridSettings fromDocument(const GridDocument& document) noexcept
+{
+    return {.division = document.division, .swing = document.swing};
 }
 
 Grid fromDocument(const GridDocument& document, TempoMap tempoMap, double sampleRate)
 {
-    return {std::move(tempoMap), sampleRate, document.division, document.swing};
+    return {std::move(tempoMap), sampleRate, fromDocument(document)};
 }
 } // namespace EDrums

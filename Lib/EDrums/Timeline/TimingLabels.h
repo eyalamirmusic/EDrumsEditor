@@ -9,7 +9,7 @@ namespace EDrums
 {
 constexpr auto minBpm = 20.0;
 constexpr auto maxBpm = 400.0;
-constexpr auto defaultGridDivision = GridDivision::Sixteenth;
+constexpr auto defaultGridDivision = GridSettings().division;
 
 // A tempo typed by the user: a number of quarter notes a minute in
 // [minBpm, maxBpm], surrounding spaces allowed. Nothing for anything else.

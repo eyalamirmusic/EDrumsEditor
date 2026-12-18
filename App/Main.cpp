@@ -23,13 +23,17 @@ Vector<std::string> getArgumentsAfterProgram()
     return arguments;
 }
 
-// The session, its window and the timer that keeps the transport display
-// current. Destroyed in reverse: the window and view go before the session
-// they show. Opens the files named on the command line.
+// The session, its window and the timer that keeps the transport display and
+// the window title current. Destroyed in reverse: the window and view go before
+// the session they show. Opens the files named on the command line.
 struct EditorApp
 {
     EditorApp()
     {
+        host.root.onTitleChange = [this](const std::string& title)
+        { window.setTitle(title); };
+        Apps::setQuitHandler([this] { return host.root.allowQuit(); });
+
         Graphics::setApplicationMenuBar(makeMenuBar(host.root), window);
         host.root.openLaunchFiles(parseLaunchFiles(getArgumentsAfterProgram()));
     }

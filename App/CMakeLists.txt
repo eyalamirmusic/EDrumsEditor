@@ -2,10 +2,12 @@ set(CMAKE_FOLDER App)
 
 eacp_add_app(EDrumsEditor
         Main.cpp
+        AppDialogs.cpp
         AppMenu.cpp
         DropZone.cpp
         LaunchFiles.cpp
         MainView.cpp
+        ProgressPanel.cpp
         TempoBar.cpp
         TimelineRuler.cpp
         TimelineView.cpp

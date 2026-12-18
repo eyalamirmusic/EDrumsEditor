@@ -116,18 +116,29 @@ CMake/                 Find modules (CPM), EDrumsTargetSetup.cmake
   naming), `StemWriting` (`writeStem`, one stem) and `AsyncStemExporter`
   (progress and per-stem `StemResult`s on the message thread, the
   `AsyncPeakBuilder` shape).
-- **Project**: `Track` (drum or guide), `SampleRate` (the project-rate rule and
-  its message) and `Project` (import with the sample-rate check; drum tracks
-  first, then guides; a track's index is its mixer channel) and the song's
-  `TempoMap` (120 bpm in 4/4 until set; `Session::setTempoMap`).
-- **Session**: `Session` ties a `Project` to an `AudioEngine`: imports, keeps
-  the player's sources, channels and edit list in step, opens the device at the
-  project rate, runs the transport. It owns the drum edit in an
-  `UndoHistory<EditList>`, restarted when drum tracks are imported; every edit
-  (`splitAt`, `moveSegments`, `setSegmentFades`, `removeSegment`, or a whole
-  list through `applyEdit(list, description)`) is one undo step and reaches
-  the player at once. `AudioOutput::None` leaves the device closed so tests
-  render the player directly.
+- **Project** (on `Audio`, `Timing`, `Transients`, `Quantize`): `Track` (drum
+  or guide, name, mix, `DrumRole` guessed from the file name, `OnsetSettings`),
+  `SampleRate` (the project-rate rule and its message) and `Project` (import
+  with the sample-rate check; drum tracks first, then guides; a track's index
+  is its mixer channel), the song's `TempoMap` and the MIDI file it came from
+  (120 bpm in 4/4 until set), `GridSettings` (division, swing; `getGrid` at
+  the project rate), `TransientSettings` and the quantize settings the user
+  chose (`getQuantizeSettings` falls back to `getDefaultQuantizeSettings`).
+  Everything a project file saves but the edit and the hits.
+- **Session** (on `Project`, `Document`, `Export`): `Session` ties a `Project`
+  to an `AudioEngine`: imports, keeps the player's sources, channels and edit
+  list in step, opens the device at the project rate, runs the transport. It
+  owns the drum edit in an `UndoHistory<EditList>`, restarted when drum tracks
+  are imported or a project is opened; every edit (`splitAt`, `moveSegments`,
+  `setSegmentFades`, `removeSegment`, or a whole list through
+  `applyEdit(list, description)`) is one undo step and reaches the player at
+  once. Project files: `newProject`, `open(LoadedProject)` (adopts a project
+  already loaded), `loadProject(file)` (an `OpenResult`: an error leaves the
+  session as it was; problems list what did not load) and `saveProject(file)`;
+  `hasUnsavedChanges` is set by every change and cleared by saving or opening.
+  `makeStemExportRequest` hands Export every track and the edit.
+  `AudioOutput::None` leaves the device closed so tests render the player
+  directly.
 - **Timing** (on `Core` only): `TempoMap` (piecewise-constant tempo and meter
   changes; quarter notes to and from seconds, frames and `BarPosition`s, each
   computed from its own segment so nothing drifts; `TempoMap::fixed`),
@@ -164,9 +175,13 @@ CMake/                 Find modules (CPM), EDrumsTargetSetup.cmake
   `FileReference` (each WAV relative to the project file and absolute, resolved
   relative first) and `ProjectFile` (`saveProjectFile`, atomic;
   `loadProjectFile` / `parseProjectDocument`, errors as values, refusing a newer
-  `currentDocumentVersion`). `Loading/TrackLoading` (`loadTracks` into a
-  `Project`, reporting missing files and rate mismatches with Project's
-  message; `remapHitTracks` for tracks that did not load).
+  `currentDocumentVersion`). `Model/ProjectConversion` (`toDocument` of a whole
+  `Project` with its edit and hits). `Loading/TrackLoading` (`loadTracks` into
+  a `Project` with each track's name, role, onset settings and mix, reporting
+  missing files and rate mismatches with Project's message; `remapHitTracks`
+  for tracks that did not load) and `Loading/ProjectLoading` (`loadProject`:
+  a `LoadedProject` of the project, its settings, the edit, fresh and reported
+  when it no longer fits the drum tracks, and the hits).
 - **Timeline** (on `Edit`, `Peaks`, `Timing`; no UI): the timeline view's
   testable maths. `TimeAxis` (frames to x and back, zoom around an anchor,
   scroll limits, page-follow), `LaneLayout` (lane spans, vertical scroll, lane
@@ -190,11 +205,19 @@ CMake/                 Find modules (CPM), EDrumsTargetSetup.cmake
 The app (`App/`): `MainView` holds the `TransportBar`, the `TempoBar` (fixed
 bpm and signature, MIDI tempo import, grid division) and the `TimelineView`:
 `TrackList` headers beside `TrackLanes` (waveforms, grid, segments, editing
-drags), the `TimelineRuler` and the playhead. Edits go through `Session`;
-`AppMenu` puts Undo/Redo on Cmd+Z / Cmd+Shift+Z. `LaunchFiles` opens
-`EDrumsEditor a.wav b.wav --guide click.wav --tempo song.mid`.
+drags), the `TimelineRuler` and the playhead. Edits go through `Session`.
+`AppMenu` has File (New, Open, Save, Save As, Export Stems on Cmd+N/O/S/
+Shift+S/E) and Edit (Undo/Redo on Cmd+Z / Cmd+Shift+Z). `MainView` asks before
+New or Open loses unsaved changes, keeps the window title ("Song* - EDrums
+Editor") through `onTitleChange`, and runs the `AsyncStemExporter` with a
+`ProgressPanel` (task name, bar, Cancel) over the transport bar's right side.
+`AppDialogs` wraps eacp's choosers and alerts. `LaunchFiles` opens
+`EDrumsEditor a.wav b.wav --guide click.wav --tempo song.mid`, or
+`EDrumsEditor song.edrums`. Quitting asks about unsaved changes through
+`Apps::setQuitHandler` (macOS only); closing the window does not ask yet, since
+eacp's window close cannot be refused.
 
-Where later milestones go: export gets its own module; a quantize result
+Where later milestones go: a quantize result
 reaches the player as one undo step through `Session::applyEdit`, and the
 timeline shows it once `MainView` calls `showEdit`. Hit and onset markers
 draw in `TrackLanes`, placed with `TimeAxis`.

@@ -10,7 +10,10 @@ constexpr auto signatureWidth = 72.f;
 constexpr auto importWidth = 220.f;
 constexpr auto divisionWidth = 80.f;
 
-constexpr auto fixedTempoSource = "Fixed tempo";
+std::string describeTempoSource(const std::optional<FilePath>& midiFile)
+{
+    return midiFile ? "Tempo map from " + midiFile->fileName() : "Fixed tempo";
+}
 
 void showMidiImportError(const FilePath& file)
 {
@@ -32,7 +35,7 @@ TempoBar::TempoBar()
 
     fillChoices();
     wireControls();
-    showTempoMap(shown, fixedTempoSource);
+    showTempoMap(shown);
 
     addChildren(
         {tempoLabel, bpm, signature, importMidi, source, gridLabel, division});
@@ -65,14 +68,21 @@ void TempoBar::wireControls()
     { onDivisionChange(getGridDivisions()[index]); };
 }
 
-void TempoBar::showTempoMap(const TempoMap& tempoMap, std::string sourceText)
+void TempoBar::showTempoMap(const TempoMap& tempoMap,
+                            const std::optional<FilePath>& midiFile)
 {
     shown = tempoMap;
+    shownMidiFile = midiFile;
 
     bpm.setText(formatBpm(tempoMap.getTempoAt(0.0)));
     signature.setSelectedIndex(
         getTimeSignatureIndex(tempoMap.getTimeSignatureAt(0.0)));
-    source.setText(std::move(sourceText));
+    source.setText(describeTempoSource(midiFile));
+}
+
+void TempoBar::showDivision(GridDivision newDivision)
+{
+    division.setSelectedIndex(getDivisionIndex(newDivision));
 }
 
 void TempoBar::applyFixedTempo()
@@ -82,14 +92,14 @@ void TempoBar::applyFixedTempo()
 
     if (!tempo || meterIndex < 0)
     {
-        showTempoMap(shown, source.getText());
+        showTempoMap(shown, shownMidiFile);
         return;
     }
 
     auto meter = getCommonTimeSignatures()[meterIndex];
 
     if (!isFixedTempo(shown, *tempo, meter))
-        changeTempoMap(TempoMap::fixed(*tempo, meter), fixedTempoSource);
+        changeTempoMap(TempoMap::fixed(*tempo, meter), {});
 }
 
 void TempoBar::chooseMidiFile()
@@ -115,13 +125,14 @@ void TempoBar::importMidiFile(const FilePath& file)
         return;
     }
 
-    changeTempoMap(*tempoMap, "Tempo map from " + file.fileName());
+    changeTempoMap(*tempoMap, file);
 }
 
-void TempoBar::changeTempoMap(const TempoMap& tempoMap, std::string sourceText)
+void TempoBar::changeTempoMap(const TempoMap& tempoMap,
+                              const std::optional<FilePath>& midiFile)
 {
-    showTempoMap(tempoMap, std::move(sourceText));
-    onTempoMapChange(tempoMap);
+    showTempoMap(tempoMap, midiFile);
+    onTempoMapChange(tempoMap, midiFile);
 }
 
 void TempoBar::resized()

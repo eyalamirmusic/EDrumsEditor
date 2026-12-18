@@ -18,6 +18,8 @@ LaunchFiles parseLaunchFiles(const Vector<std::string>& arguments)
             areGuides = true;
         else if (argument == tempoFlag && index + 1 < arguments.size())
             files.tempoMidi = FilePath(arguments[++index]);
+        else if (eacp::Strings::endsWithCaseInsensitive(argument, ".edrums"))
+            files.project = FilePath(argument);
         else if (eacp::Strings::endsWithCaseInsensitive(argument, ".wav"))
             (areGuides ? files.guides : files.drums).add(FilePath(argument));
     }

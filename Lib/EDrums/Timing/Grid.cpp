@@ -70,6 +70,16 @@ Grid::Grid(TempoMap tempoMapToUse,
 {
 }
 
+Grid::Grid(TempoMap tempoMapToUse,
+           double sampleRateToUse,
+           const GridSettings& settings)
+    : Grid(std::move(tempoMapToUse),
+           sampleRateToUse,
+           settings.division,
+           settings.swing)
+{
+}
+
 Vector<GridLine> Grid::getLines(const FrameRange& range) const
 {
     if (range.empty())

@@ -20,13 +20,17 @@ public:
 
     TempoBar();
 
-    // Shows the map's opening tempo and meter, and where it came from.
-    void showTempoMap(const TempoMap& tempoMap, std::string source);
+    // Shows the map's opening tempo and meter, and the MIDI file it came from,
+    // if it did.
+    void showTempoMap(const TempoMap& tempoMap,
+                      const std::optional<FilePath>& midiFile = {});
+    void showDivision(GridDivision division);
 
     // Takes the file's tempo map, or says why it cannot.
     void importMidiFile(const FilePath& file);
 
-    std::function<void(const TempoMap&)> onTempoMapChange = [](const TempoMap&) {};
+    std::function<void(const TempoMap&, const std::optional<FilePath>& midiFile)>
+        onTempoMapChange = [](const TempoMap&, const std::optional<FilePath>&) {};
     std::function<void(GridDivision)> onDivisionChange = [](GridDivision) {};
 
     void resized() override;
@@ -36,9 +40,11 @@ private:
     void fillChoices();
     void applyFixedTempo();
     void chooseMidiFile();
-    void changeTempoMap(const TempoMap& tempoMap, std::string source);
+    void changeTempoMap(const TempoMap& tempoMap,
+                        const std::optional<FilePath>& midiFile);
 
     TempoMap shown;
+    std::optional<FilePath> shownMidiFile;
 
     UI::Label tempoLabel {"Tempo"};
     UI::TextEditor bpm;
@@ -48,6 +54,9 @@ private:
     UI::Label gridLabel {"Grid"};
     UI::ComboBox division;
 };
+
+// "Fixed tempo", or the MIDI file the tempo map came from.
+std::string describeTempoSource(const std::optional<FilePath>& midiFile);
 
 // Tells the user the MIDI file gave no tempo map, and why that may be.
 void showMidiImportError(const FilePath& file);

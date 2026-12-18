@@ -2,6 +2,20 @@
 
 namespace EDrums
 {
+constexpr auto untitledProjectName = "Untitled";
+
+namespace
+{
+StemSource toStemSource(const Track& track)
+{
+    return {.name = track.name,
+            .audio = track.audio,
+            .originalFile = track.file,
+            .mix = track.mix,
+            .isGuide = track.kind == TrackKind::Guide};
+}
+} // namespace
+
 Session::Session(AudioOutput outputToUse)
     : output(outputToUse)
 {
@@ -9,12 +23,17 @@ Session::Session(AudioOutput outputToUse)
 
 Vector<std::string> Session::importWavs(Span<const FilePath> files, TrackKind kind)
 {
+    auto numTracksBefore = project.getNumTracks();
     auto numDrumTracksBefore = project.getNumTracks(TrackKind::Drum);
     auto errors = project.importWavs(files, kind);
+
+    if (project.getNumTracks() == numTracksBefore)
+        return errors;
 
     restartEditIfDrumsChanged(numDrumTracksBefore);
     startAudioIfNeeded();
     updatePlayer();
+    markChanged();
 
     return errors;
 }
@@ -23,11 +42,104 @@ void Session::setTrackMix(int index, const ChannelSettings& mix)
 {
     project.setTrackMix(index, mix);
     getPlayer().setChannelSettings(index, mix);
+    markChanged();
 }
 
-void Session::setTempoMap(TempoMap tempoMap)
+void Session::setTrackName(int index, std::string name)
 {
-    project.setTempoMap(std::move(tempoMap));
+    project.setTrackName(index, std::move(name));
+    markChanged();
+}
+
+void Session::setTrackRole(int index, DrumRole role)
+{
+    project.setTrackRole(index, role);
+    markChanged();
+}
+
+void Session::setTrackOnsetSettings(int index, const OnsetSettings& settings)
+{
+    project.setTrackOnsetSettings(index, settings);
+    markChanged();
+}
+
+void Session::setTempoMap(TempoMap tempoMap, std::optional<FilePath> midiFile)
+{
+    project.setTempoMap(std::move(tempoMap), std::move(midiFile));
+    markChanged();
+}
+
+void Session::setGridSettings(const GridSettings& settings)
+{
+    project.setGridSettings(settings);
+    markChanged();
+}
+
+void Session::setQuantizeSettings(const QuantizeSettings& settings)
+{
+    project.setQuantizeSettings(settings);
+    markChanged();
+}
+
+void Session::newProject()
+{
+    open({});
+}
+
+void Session::open(LoadedProject loaded, std::optional<FilePath> file)
+{
+    stop();
+
+    project = std::move(loaded.project);
+    hits = std::move(loaded.hits);
+    edits.reset(std::move(loaded.edit));
+    projectFile = std::move(file);
+    unsavedChanges = false;
+
+    startAudioIfNeeded();
+    updatePlayer();
+    returnToStart();
+}
+
+OpenResult Session::loadProject(const FilePath& file)
+{
+    auto read = loadProjectFile(file);
+
+    if (!read.succeeded())
+        return {.error = read.error};
+
+    auto loaded = EDrums::loadProject(read.document, file);
+    auto problems = loaded.problems;
+
+    open(std::move(loaded), file);
+    return {.problems = std::move(problems)};
+}
+
+SaveResult Session::saveProject(const FilePath& file)
+{
+    auto document = toDocument(project, getEditList(), hits, file);
+    auto result = saveProjectFile(document, file);
+
+    if (result.succeeded())
+    {
+        projectFile = file;
+        unsavedChanges = false;
+    }
+
+    return result;
+}
+
+std::string Session::getProjectName() const
+{
+    return projectFile ? projectFile->stem() : untitledProjectName;
+}
+
+StemExportRequest Session::makeStemExportRequest(StemExportOptions options) const
+{
+    return {.sources = project.getTracks().transform(toStemSource),
+            .edit = getEditList(),
+            .sampleRate = project.getSampleRate().value_or(0.0),
+            .options = std::move(options)};
 }
 
 void Session::play()
@@ -78,6 +190,7 @@ bool Session::applyEdit(EditList list, std::string description)
 
     edits.push(std::move(list), std::move(description));
     sendEditToPlayer();
+    markChanged();
     return true;
 }
 
@@ -122,6 +235,7 @@ bool Session::undo()
         return false;
 
     sendEditToPlayer();
+    markChanged();
     return true;
 }
 
@@ -131,6 +245,7 @@ bool Session::redo()
         return false;
 
     sendEditToPlayer();
+    markChanged();
     return true;
 }
 
@@ -160,6 +275,9 @@ void Session::sendEditToPlayer()
 void Session::startAudioIfNeeded()
 {
     auto projectRate = project.getSampleRate();
+
+    if (!projectRate)
+        audioProblem.clear();
 
     if (output == AudioOutput::None || !projectRate
         || (engine.isRunning() && engine.getSampleRate() == *projectRate))

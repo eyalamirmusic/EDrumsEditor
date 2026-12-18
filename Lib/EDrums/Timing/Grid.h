@@ -37,6 +37,15 @@ struct GridLine
     bool operator==(const GridLine&) const = default;
 };
 
+// What the user chooses of a grid, apart from the tempo map it follows.
+struct GridSettings
+{
+    GridDivision division = GridDivision::Sixteenth;
+    double swing = 0.0;
+
+    bool operator==(const GridSettings&) const = default;
+};
+
 // The lines of a division over a tempo map, as frames at a sample rate. Every
 // bar restarts the grid at its first line, so a bar a meter change cuts short
 // ends early instead of shifting the bars after it.
@@ -53,6 +62,7 @@ public:
          double sampleRate,
          GridDivision division,
          double swing = 0.0);
+    Grid(TempoMap tempoMap, double sampleRate, const GridSettings& settings);
 
     // The lines whose positions fall in `range`, in order.
     Vector<GridLine> getLines(const FrameRange& range) const;
@@ -64,6 +74,7 @@ public:
     double getSampleRate() const noexcept { return sampleRate; }
     GridDivision getDivision() const noexcept { return division; }
     double getSwing() const noexcept { return swing; }
+    GridSettings getSettings() const noexcept { return {division, swing}; }
 
 private:
     Vector<GridLine> getLinesOfBars(int firstBar, int lastBar) const;

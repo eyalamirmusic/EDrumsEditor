@@ -43,7 +43,7 @@ TrackDocument makeTrack(const ProjectFolder& folder,
                         .file = folder.getAudioFile(name),
                         .mix = mix};
 
-    return toDocument(track, DrumRole::Other, {}, folder.getProjectFile());
+    return toDocument(track, folder.getProjectFile());
 }
 
 auto tLoadsTracks = test("TrackLoading/loadsEveryTrackWithItsMix") = []
@@ -67,6 +67,28 @@ auto tLoadsTracks = test("TrackLoading/loadsEveryTrackWithItsMix") = []
     check(loaded.project.getTracks()[0].mix.gainDecibels == -4.f);
     check(loaded.project.getTracks()[1].mix.muted);
     check(loaded.project.getTracks()[1].kind == TrackKind::Guide);
+};
+
+auto tTrackSettings =
+    test("TrackLoading/restoresEachTracksNameRoleAndOnsetSettings") = []
+{
+    auto folder = ProjectFolder();
+    folder.addWav("kick.wav", 48000.0);
+
+    auto track = makeTrack(folder, "kick.wav", TrackKind::Drum);
+    track.name = "Bass Drum";
+    track.role = DrumRole::Kick;
+    track.onsets.sensitivity = 0.8f;
+
+    auto document = ProjectDocument();
+    document.tracks.add(track);
+
+    auto loaded = loadTracks(document, folder.getProjectFile());
+    auto& restored = loaded.project.getTracks()[0];
+
+    check(restored.name == "Bass Drum");
+    check(restored.role == DrumRole::Kick);
+    check(restored.onsets.sensitivity == 0.8f);
 };
 
 auto tMovedFolder =

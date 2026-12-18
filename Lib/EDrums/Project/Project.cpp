@@ -30,7 +30,11 @@ ImportResult Project::importWav(const FilePath& file, TrackKind kind)
         return {describeUnreadableFile(file)};
 
     sampleRate = audio->getSampleRate();
-    addTrack({.name = file.stem(), .kind = kind, .file = file, .audio = audio});
+    addTrack({.name = file.stem(),
+              .kind = kind,
+              .file = file,
+              .audio = audio,
+              .role = guessRoleFromName(file.stem())});
 
     return {};
 }
@@ -53,6 +57,21 @@ Vector<std::string> Project::importWavs(Span<const FilePath> files, TrackKind ki
 void Project::setTrackMix(int index, const ChannelSettings& mix)
 {
     tracks[index].mix = mix;
+}
+
+void Project::setTrackName(int index, std::string name)
+{
+    tracks[index].name = std::move(name);
+}
+
+void Project::setTrackRole(int index, DrumRole role)
+{
+    tracks[index].role = role;
+}
+
+void Project::setTrackOnsetSettings(int index, const OnsetSettings& settings)
+{
+    tracks[index].onsets = settings;
 }
 
 SourceList Project::getSources() const
@@ -93,9 +112,39 @@ FrameCount Project::getLength(TrackKind kind) const noexcept
     return longest;
 }
 
-void Project::setTempoMap(TempoMap newTempoMap)
+void Project::setTempoMap(TempoMap newTempoMap, std::optional<FilePath> midiFile)
 {
     tempoMap = std::move(newTempoMap);
+    tempoMidiFile = std::move(midiFile);
+}
+
+void Project::setGridSettings(const GridSettings& settings)
+{
+    gridSettings = settings;
+}
+
+std::optional<Grid> Project::getGrid() const
+{
+    if (!sampleRate)
+        return {};
+
+    return Grid(tempoMap, *sampleRate, gridSettings);
+}
+
+void Project::setTransientSettings(const TransientSettings& settings)
+{
+    transientSettings = settings;
+}
+
+QuantizeSettings Project::getQuantizeSettings() const noexcept
+{
+    return chosenQuantizeSettings.value_or(
+        getDefaultQuantizeSettings(sampleRate.value_or(0.0)));
+}
+
+void Project::setQuantizeSettings(const QuantizeSettings& settings)
+{
+    chosenQuantizeSettings = settings;
 }
 
 int Project::getInsertionIndex(TrackKind kind) const noexcept

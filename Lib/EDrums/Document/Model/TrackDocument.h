@@ -53,10 +53,6 @@ struct TrackDocument
     MIRO_REFLECT(name, kind, file, role, mix, onsets)
 };
 
-// The track, with the role and onset settings its analysis uses, for a project
-// saved at `projectFile`.
-TrackDocument toDocument(const Track& track,
-                         DrumRole role,
-                         const OnsetSettings& onsets,
-                         const FilePath& projectFile);
+// The track for a project saved at `projectFile`.
+TrackDocument toDocument(const Track& track, const FilePath& projectFile);
 } // namespace EDrums

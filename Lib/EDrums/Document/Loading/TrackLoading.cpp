@@ -55,6 +55,14 @@ Vector<int> getTrackIndices(const Vector<TrackDocument>& tracks,
     return indices;
 }
 
+void restoreTrackSettings(Project& project, int index, const TrackDocument& track)
+{
+    project.setTrackName(index, track.name);
+    project.setTrackRole(index, track.role);
+    project.setTrackOnsetSettings(index, fromDocument(track.onsets));
+    project.setTrackMix(index, fromDocument(track.mix));
+}
+
 int remapTrack(int track, Span<const int> trackIndices) noexcept
 {
     if (track < 0 || track >= (int) trackIndices.size())
@@ -103,8 +111,8 @@ LoadedTracks loadTracks(const ProjectDocument& document, const FilePath& project
         if (!importErrors[index].empty())
             loaded.problems.add(importErrors[index]);
         else
-            loaded.project.setTrackMix(loaded.trackIndices[index],
-                                       fromDocument(document.tracks[index].mix));
+            restoreTrackSettings(
+                loaded.project, loaded.trackIndices[index], document.tracks[index]);
     }
 
     return loaded;

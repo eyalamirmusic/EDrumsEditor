@@ -20,7 +20,8 @@ struct LoadedTracks
 };
 
 // Imports every track the document names, found as resolveFileReference finds
-// it, with its saved mix, through Project::importWav and its sample-rate rule.
+// it, with its saved name, role, onset settings and mix, through
+// Project::importWav and its sample-rate rule.
 // A file that cannot be found, read, or is not at the document's sample rate is
 // left out and described in the problems. Loads and decodes audio: message
 // thread only.

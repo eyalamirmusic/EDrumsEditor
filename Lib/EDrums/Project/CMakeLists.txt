@@ -3,4 +3,4 @@ edrums_add_module(Project
         Project.cpp
         SampleRate.cpp
         Track.cpp
-        PUBLIC edrums-audio edrums-timing)
+        PUBLIC edrums-audio edrums-timing edrums-transients edrums-quantize)

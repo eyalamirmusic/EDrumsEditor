@@ -33,16 +33,13 @@ OnsetSettings fromDocument(const OnsetSettingsDocument& document) noexcept
             .refineWindowSeconds = document.refineWindowSeconds};
 }
 
-TrackDocument toDocument(const Track& track,
-                         DrumRole role,
-                         const OnsetSettings& onsets,
-                         const FilePath& projectFile)
+TrackDocument toDocument(const Track& track, const FilePath& projectFile)
 {
     return {.name = track.name,
             .kind = track.kind,
             .file = makeFileReference(track.file, projectFile),
-            .role = role,
+            .role = track.role,
             .mix = toDocument(track.mix),
-            .onsets = toDocument(onsets)};
+            .onsets = toDocument(track.onsets)};
 }
 } // namespace EDrums

@@ -1,6 +1,8 @@
 #pragma once
 
 #include <EDrums/Audio/Audio.h>
+#include <EDrums/Transients/Onsets/OnsetDetection.h>
+#include <EDrums/Transients/Roles/DrumRole.h>
 
 #include <string>
 
@@ -17,7 +19,7 @@ enum class TrackKind
 std::string getKindName(TrackKind kind);
 
 // One imported file. Its source audio is never altered; how it is heard is its
-// mix.
+// mix. A drum track's role and onset settings say how its transients are found.
 struct Track
 {
     std::string name;
@@ -25,5 +27,7 @@ struct Track
     FilePath file;
     SourceAudio audio;
     ChannelSettings mix;
+    DrumRole role = DrumRole::Other;
+    OnsetSettings onsets;
 };
 } // namespace EDrums

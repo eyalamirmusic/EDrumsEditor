@@ -19,17 +19,15 @@ ProjectDocument makeFullDocument()
     document.tracks.add(toDocument(Track {.name = "Kick",
                                           .kind = TrackKind::Drum,
                                           .file = "/Songs/One/Audio/Kick.wav",
-                                          .mix = {.gainDecibels = -2.f}},
-                                   DrumRole::Kick,
-                                   {.sensitivity = 0.7f},
+                                          .mix = {.gainDecibels = -2.f},
+                                          .role = DrumRole::Kick,
+                                          .onsets = {.sensitivity = 0.7f}},
                                    projectFile));
 
     document.tracks.add(toDocument(Track {.name = "Guide",
                                           .kind = TrackKind::Guide,
                                           .file = "/Songs/One/Audio/Guide.wav",
                                           .mix = {.muted = true}},
-                                   DrumRole::Other,
-                                   {},
                                    projectFile));
 
     auto list = EditList(96000);
