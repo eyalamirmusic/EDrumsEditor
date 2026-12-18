@@ -10,9 +10,9 @@ struct HitSettingsDocument
 {
     bool operator==(const HitSettingsDocument&) const = default;
 
-    double windowSeconds = 0.03;
-    double preRollSeconds = 0.002;
-    float confidentStrength = 0.2f;
+    double windowSeconds = HitSettings {}.windowSeconds;
+    double preRollSeconds = HitSettings {}.preRollSeconds;
+    float confidentStrength = HitSettings {}.confidentStrength;
 
     MIRO_REFLECT(windowSeconds, preRollSeconds, confidentStrength)
 };

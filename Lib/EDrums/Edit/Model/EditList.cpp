@@ -214,4 +214,14 @@ bool isValid(const EditList& list) noexcept
 {
     return isValidEditList(list.getSegments(), list.getSourceLength());
 }
+
+std::optional<FrameCount> findTimelineFrame(const EditList& list,
+                                            FrameCount sourceFrame) noexcept
+{
+    for (auto& segment: list.getSegments())
+        if (segment.source.contains(sourceFrame))
+            return sourceFrame - segment.getSourceOffset();
+
+    return std::nullopt;
+}
 } // namespace EDrums

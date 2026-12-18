@@ -8,7 +8,7 @@ using namespace EDrums;
 namespace HitGroupingTests
 {
 constexpr auto sampleRate = 48000.0;
-constexpr auto preRoll = 96;
+constexpr auto preRoll = 480;
 constexpr auto overheadDelay = 144;
 
 TrackOnsets makeTrack(DrumRole role, Vector<Onset> onsets, FrameCount delay = 0)

@@ -1,6 +1,8 @@
 #include "TransientAnalysis.h"
 #include "../Delay/AmbientDelay.h"
 
+#include <atomic>
+
 namespace EDrums
 {
 namespace
@@ -39,25 +41,33 @@ Vector<Span<const float>> getCloseMics(Span<const TrackToAnalyse> tracks,
 } // namespace
 
 TransientAnalysis analyseTransients(Span<const TrackToAnalyse> tracks,
-                                    const TransientSettings& settings)
+                                    const TransientSettings& settings,
+                                    const TransientAnalysisMonitor& monitor)
 {
     auto sampleRate = getSampleRate(tracks);
     auto analysis = TransientAnalysis {.tracks = Vector<TrackOnsets>(tracks.size())};
     auto monoMixes = Vector<Vector<float>>(tracks.size());
+    auto tracksDone = std::atomic<int>(0);
 
-    runForEachIndex(tracks.size(),
-                    [&](int index)
-                    {
-                        auto& track = tracks[index];
-                        analysis.tracks[index].role = track.role;
+    runForEachIndex(
+        tracks.size(),
+        [&](int index)
+        {
+            auto& track = tracks[index];
+            analysis.tracks[index].role = track.role;
 
-                        if (track.audio == nullptr)
-                            return;
+            if (track.audio != nullptr && !monitor.shouldStop())
+            {
+                monoMixes[index] = mixToMono(*track.audio);
+                analysis.tracks[index].onsets =
+                    detectOnsets(monoMixes[index], sampleRate, track.onsets);
+            }
 
-                        monoMixes[index] = mixToMono(*track.audio);
-                        analysis.tracks[index].onsets =
-                            detectOnsets(monoMixes[index], sampleRate, track.onsets);
-                    });
+            monitor.onProgress((double) ++tracksDone / (double) tracks.size());
+        });
+
+    if (monitor.shouldStop())
+        return analysis;
 
     auto closeMics = getCloseMics(tracks, monoMixes);
     auto maxDelay = secondsToFrames(settings.maxAmbientDelaySeconds, sampleRate);

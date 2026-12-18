@@ -90,4 +90,9 @@ private:
 // against the source length.
 bool isValidEditList(Span<const Segment> segments, FrameCount sourceLength) noexcept;
 bool isValid(const EditList& list) noexcept;
+
+// Where the edit plays a source frame: in the earliest segment that holds it;
+// empty when no segment does.
+std::optional<FrameCount> findTimelineFrame(const EditList& list,
+                                            FrameCount sourceFrame) noexcept;
 } // namespace EDrums

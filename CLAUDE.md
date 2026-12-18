@@ -143,7 +143,8 @@ CMake/                 Find modules (CPM), EDrumsTargetSetup.cmake
   `Delay/AmbientDelay` (an ambient mic's delay by cross-correlation),
   `Hits/` (`groupIntoHits`, `HitSettings`, and the pure edits `addHit`,
   `removeHit`, `nudgeHit`, `setTriggerTrack`) and `Analysis/TransientAnalysis`
-  (`analyseTransients`: every track in parallel on eacp's thread pool).
+  (`analyseTransients`: every track in parallel on eacp's thread pool, with a
+  `TransientAnalysisMonitor` for progress and stopping).
 - **Quantize** (on `Edit` and `Timing`): `QuantizeSettings` (strength, capture
   window, crossfade, longest fill, minimum segment length, all in frames;
   `getDefaultQuantizeSettings`), `QuantizeAnchor` (a hit's cut and onset in
@@ -175,6 +176,16 @@ CMake/                 Find modules (CPM), EDrumsTargetSetup.cmake
   thinned by spacing, bar label stride, round time ticks), `LanePeaks`
   (segments to `PeakSegment`s and the per-column peaks cached per zoom) and
   `TimingLabels` (bpm parsing, signature and division names).
+- **Groove** (on `Transients` and `Quantize`; what Session and the UI call):
+  `HitMap` (the kit's hits as a value: per-track roles and onset settings,
+  detected onsets shared between copies, and the user's edits kept as
+  `HitChange`s and added positions so they survive a re-analysis, a re-detected
+  track or a regroup), `AsyncTransientAnalyser` (a whole analysis or one
+  track's re-detection on the thread pool, delivered on the message thread;
+  the `AsyncPeakBuilder` pattern), `toQuantizeAnchors` / `quantizeHits` and
+  `previewQuantize` (each hit's planned offset and whether it is captured).
+  Defaults go together: a 10 ms pre-roll holds quantize's 5 ms crossfade and
+  lets a hit move up to 5 ms later than the one before without a double hit.
 
 The app (`App/`): `MainView` holds the `TransportBar`, the `TempoBar` (fixed
 bpm and signature, MIDI tempo import, grid division) and the `TimelineView`:

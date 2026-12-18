@@ -1,6 +1,5 @@
-#include "SyntheticDrums.h"
-
 #include <EDrums/Transients/Transients.h>
+#include <TestSupport/SyntheticDrums.h>
 
 #include <NanoTest/NanoTest.h>
 

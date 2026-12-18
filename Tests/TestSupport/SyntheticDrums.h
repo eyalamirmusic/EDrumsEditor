@@ -66,4 +66,12 @@ inline Vector<float> makeSilence(double seconds)
 {
     return Vector<float>(toFrames(seconds));
 }
+
+// One mono track of the audio, as a loaded source at the drum sample rate.
+inline MS::MSampler::SamplePtr makeDrumSource(const Vector<float>& audio)
+{
+    auto buffer = MS::Buffer(1, audio.size());
+    std::ranges::copy(audio, buffer.getChannel(0).begin());
+    return MS::MSampler::makeSample(std::move(buffer), drumSampleRate);
+}
 } // namespace EDrums::Testing

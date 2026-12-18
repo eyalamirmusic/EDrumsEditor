@@ -53,7 +53,10 @@ struct HitSettings
     double windowSeconds = 0.03;
 
     // How far before the trigger onset the cut goes, so the attack stays whole.
-    double preRollSeconds = 0.002;
+    // It holds quantize's crossfade (5 ms by default) with room to spare, and a
+    // hit that moves later than the one before by up to the pre-roll less the
+    // crossfade is filled without replaying its attack.
+    double preRollSeconds = 0.01;
 
     // An onset at least this strong may trigger a hit ahead of weaker ones.
     float confidentStrength = 0.2f;

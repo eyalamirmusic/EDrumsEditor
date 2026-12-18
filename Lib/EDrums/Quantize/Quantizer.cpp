@@ -52,16 +52,6 @@ struct Region
     FrameCount offset = 0;
 };
 
-std::optional<FrameCount> findTimelineFrame(const EditList& list,
-                                            FrameCount sourceFrame) noexcept
-{
-    for (auto& segment: list.getSegments())
-        if (segment.source.contains(sourceFrame))
-            return sourceFrame - segment.getSourceOffset();
-
-    return std::nullopt;
-}
-
 Vector<Hit> placeHits(const EditList& original, Span<const QuantizeAnchor> anchors)
 {
     auto hits = Vector<Hit>();
