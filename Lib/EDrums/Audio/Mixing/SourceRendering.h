@@ -25,4 +25,11 @@ void fillGains(MS::Smoother& gain,
 void addWithGains(Span<const float> audio,
                   Span<const float> gains,
                   Span<float> output) noexcept;
+
+// Blends `from` into `to` frame by frame, `to` weighted by `newWeights` and
+// `from` by what is left: to = from + (to - from) * weight. All three are the
+// same size.
+void crossfadeInto(Span<const float> from,
+                   Span<const float> newWeights,
+                   Span<float> to) noexcept;
 } // namespace EDrums

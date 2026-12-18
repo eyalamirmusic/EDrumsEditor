@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Crossfade.h"
 #include "TransportFade.h"
 #include "../AudioFile/AudioFile.h"
 #include "../Mixing/ChannelSettings.h"
@@ -52,13 +53,16 @@ FrameCount getPlaybackLength(const SourceList& sources,
 //
 // Starting, stopping and jumping fade the output out and back in over
 // transportFadeSeconds, sample accurately, so none of them clicks. A stop or a
-// jump while playing takes effect once its fade-out has played.
+// jump while playing takes effect once its fade-out has played. A new edit list
+// while playing crossfades in from the old one over editCrossfadeSeconds.
 //
 // Two threads. One control thread (the message thread) calls the public
 // non-audio members, which return at once. Channel settings are published as
-// the latest value per channel; every other call queues a command, and when the
-// queue is full the command waits, in order, until the next call or
-// sendPendingCommands() finds room: none is dropped. The audio thread calls
+// the latest value per channel; every other call queues a command. When the
+// queue is full the command waits until the next call or sendPendingCommands()
+// finds room, replacing any waiting command of its kind (sources, edit list,
+// position, play or stop): the latest of each always arrives, in order, and the
+// wait stays bounded however long the audio thread is away. The audio thread calls
 // process() or render(), which applies the queued commands at the start of the
 // block and never allocates, locks or frees. The transport state the audio
 // thread last rendered is readable from any thread.
@@ -73,6 +77,7 @@ public:
     static constexpr int renderChunkSize = 256;
     static constexpr float gainRampSeconds = 0.02f;
     static constexpr double transportFadeSeconds = 0.005;
+    static constexpr double editCrossfadeSeconds = 0.01;
 
     MultitrackPlayer();
 
@@ -146,9 +151,12 @@ private:
     using Scratch = Array<float, renderChunkSize>;
 
     void push(const Command& command);
+    void addPending(const Command& command);
+    static bool isSameKind(const Command& a, const Command& b) noexcept;
 
     void applyCommands() noexcept;
     void apply(Command& command) noexcept;
+    void changeEditList(SharedEditList newList) noexcept;
     void updateLength() noexcept;
 
     void startPlaying() noexcept;
@@ -169,6 +177,7 @@ private:
                     int channel,
                     Span<float> destination) noexcept;
     void advancePosition(int numFrames) noexcept;
+    void endEditCrossfade() noexcept;
 
     ChannelSettings getChannelSettings(int channel) const noexcept;
     int getNumActiveChannels() const noexcept;
@@ -183,8 +192,10 @@ private:
     // Audio side.
     SharedSourceList sources;
     SharedEditList editList;
+    SharedEditList previousEditList;
     Vector<MS::Smoother> channelGains;
     TransportFade fade;
+    Crossfade editCrossfade;
     FrameCount position = 0;
     FrameCount length = 0;
     bool playing = false;
@@ -194,6 +205,8 @@ private:
     Scratch fadeGains {};
     Scratch sourceGains {};
     Scratch sourceAudio {};
+    Scratch editWeights {};
+    Scratch previousEditAudio {};
 
     // Published by the audio thread after every block.
     std::atomic<FrameCount> publishedPosition {0};

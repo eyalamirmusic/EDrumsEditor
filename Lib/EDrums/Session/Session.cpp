@@ -68,11 +68,6 @@ FrameCount Session::getPosition() const noexcept
     return engine.getPlayer().getPosition();
 }
 
-FrameCount Session::getLength() const
-{
-    return getPlaybackLength(project.getSources(), &getEditList());
-}
-
 bool Session::applyEdit(EditList list, std::string description)
 {
     auto& current = getEditList();
@@ -158,6 +153,7 @@ void Session::updatePlayer()
 
 void Session::sendEditToPlayer()
 {
+    length = getPlaybackLength(project.getSources(), &getEditList());
     getPlayer().setEditList(makeSharedEditList(getEditList()));
 }
 

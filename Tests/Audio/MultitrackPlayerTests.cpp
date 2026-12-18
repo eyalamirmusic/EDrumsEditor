@@ -316,4 +316,55 @@ auto tKeepsCommands = test("MultitrackPlayer/keepsCommandsTheQueueHasNoRoomFor")
     check(fixture.player.getNumPendingCommands() == 0);
     check(fixture.player.getPosition() == numCommands);
 };
+
+auto tCoalesces =
+    test("MultitrackPlayer/keepsOnlyTheLatestWaitingCommandOfEachKind") = []
+{
+    auto drum = makeConstantSource(0.5f);
+    drum.followsEdit = true;
+    auto fixture = PlayerFixture({drum});
+    auto numCommands = MultitrackPlayer::commandQueueSize * 3;
+
+    for (auto index = 1; index <= numCommands; ++index)
+    {
+        fixture.player.setPosition(index);
+        fixture.player.setEditList(makeSharedEditList(EditList(index)));
+        fixture.player.setSources(makeSharedSourceList({drum}));
+        fixture.player.play();
+        fixture.player.stop();
+    }
+
+    check(fixture.player.getNumPendingCommands() == 4);
+
+    fixture.renderBlocks(1);
+    fixture.player.sendPendingCommands();
+    fixture.renderBlocks(blocksPastFade);
+
+    check(fixture.player.getNumPendingCommands() == 0);
+    check(fixture.player.getPosition() == numCommands);
+    check(fixture.player.getLength() == numCommands);
+    check(!fixture.player.isPlaying());
+};
+
+auto tCrossfadesEdits =
+    test("MultitrackPlayer/crossfadesToANewEditWithoutAClick") = []
+{
+    constexpr auto half = sourceLength / 2;
+    auto levels = makeBuffer(
+        1, sourceLength, [](int, int frame) { return frame < half ? 0.5f : -0.5f; });
+    auto fixture = PlayerFixture(
+        {{.audio = makeSourceAudio(std::move(levels)), .followsEdit = true}});
+    auto laterHalfFirst = EditList::fromSegments(
+        sourceLength, {{.source = makeFrameRange(half, sourceLength)}});
+
+    fixture.player.setEditList(makeSharedEditList(EditList(sourceLength)));
+    fixture.player.play();
+    fixture.renderBlocks(blocksPastFade);
+    fixture.player.setEditList(makeSharedEditList(*laterHalfFirst));
+    fixture.renderBlocks(blocksPastFade * 4);
+
+    check(fixture.player.isPlaying());
+    check(fixture.lastSampleIsNear(-0.5f));
+    check(getLargestStep(fixture.rendered) < maxStepWithoutClick);
+};
 } // namespace MultitrackPlayerTests

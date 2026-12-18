@@ -49,8 +49,9 @@ public:
     FrameCount getPosition() const noexcept;
 
     // How long playback runs: the edit or the longest guide track, whichever
-    // ends later.
-    FrameCount getLength() const;
+    // ends later. Kept up to date by every import and edit, so reading it never
+    // allocates.
+    FrameCount getLength() const noexcept { return length; }
 
     // --- Edit ----------------------------------------------------------------
 
@@ -99,6 +100,7 @@ private:
 
     AudioOutput output;
     UndoHistory<EditList> edits {EditList()};
+    FrameCount length = 0;
 
     // In this order, so the engine stops before the tracks it plays go.
     Project project;

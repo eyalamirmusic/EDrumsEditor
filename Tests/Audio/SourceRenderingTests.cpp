@@ -60,4 +60,17 @@ auto tAdds = test("SourceRendering/addsEachFrameScaledByItsGain") = []
     check(output[1] == 1.25f);
     check(output[2] == 1.25f);
 };
+
+auto tCrossfades = test("SourceRendering/crossfadesFromOneSignalIntoAnother") = []
+{
+    auto from = Array<float, 3> {1.f, 1.f, 1.f};
+    auto weights = Array<float, 3> {0.f, 0.25f, 1.f};
+    auto to = Array<float, 3> {-1.f, -1.f, -1.f};
+
+    crossfadeInto(from, weights, to);
+
+    check(to[0] == 1.f);
+    check(to[1] == 0.5f);
+    check(to[2] == -1.f);
+};
 } // namespace SourceRenderingTests

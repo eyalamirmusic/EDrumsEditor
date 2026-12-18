@@ -93,8 +93,10 @@ CMake/                 Find modules (CPM), EDrumsTargetSetup.cmake
   `MS::Processor` that plays every source from one shared position: each
   `PlayerSource` that `followsEdit` (drums) through the one shared `EditList`
   via `renderChannel`, the rest (guides) as recorded; playback length is
-  `getPlaybackLength`), `Engine/TransportFade` (the few-ms equal-power fade
-  around play, stop and seek, so the transport never clicks) and
+  `getPlaybackLength`; a new edit list while playing crossfades in from the
+  old one), `Engine/TransportFade` (the few-ms equal-power fade around play,
+  stop and seek, so the transport never clicks), `Engine/Crossfade` (the
+  equal-gain crossfade between edit lists) and
   `Engine/AudioEngine` (the player on the default output device).
 - **Peaks**: the waveform peak cache the timeline draws from. `PeakCache`
   (min, max and RMS mip levels per channel; exact `getPeak` for any source
@@ -194,8 +196,9 @@ draw in `TrackLanes`, placed with `TimeAxis`.
   `SPSCQueue` of commands, as `MultitrackPlayer` does; the audio thread
   publishes state back through atomics. Latest-value state (channel settings)
   goes through lock-free atomics instead of the queue, and a command the queue
-  has no room for waits on the message thread until there is, so none is
-  dropped.
+  has no room for waits on the message thread until there is, replacing any
+  waiting command of its kind, so the latest of each always arrives and the
+  backlog stays bounded.
 - Anything the audio thread holds by `shared_ptr` is made with
   `MS::MSampler::makeMessageThreadPtr` (or is an `MSampler::Sample`), so the
   audio thread never drops the last reference.

@@ -30,4 +30,12 @@ void addWithGains(Span<const float> audio,
     for (auto frame = 0; frame < output.size(); ++frame)
         output[frame] += audio[frame] * gains[frame];
 }
+
+void crossfadeInto(Span<const float> from,
+                   Span<const float> newWeights,
+                   Span<float> to) noexcept
+{
+    for (auto frame = 0; frame < to.size(); ++frame)
+        to[frame] = from[frame] + (to[frame] - from[frame]) * newWeights[frame];
+}
 } // namespace EDrums

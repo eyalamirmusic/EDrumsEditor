@@ -53,6 +53,7 @@ void MultitrackPlayer::prepare(const MS::ProcessSpec& spec)
     }
 
     fade.setLength(secondsToFrames(transportFadeSeconds, spec.sampleRate));
+    editCrossfade.setLength(secondsToFrames(editCrossfadeSeconds, spec.sampleRate));
     reset();
 }
 
@@ -65,6 +66,7 @@ void MultitrackPlayer::reset() noexcept
             getAudibleGain(getChannelSettings(index), anySoloed));
 
     fade.reset(playing);
+    endEditCrossfade();
 }
 
 void MultitrackPlayer::process(MS::ProcessContext& context) noexcept
@@ -158,7 +160,25 @@ void MultitrackPlayer::push(const Command& command)
     sendPendingCommands();
 
     if (!pendingCommands.empty() || !commands.push(command))
-        pendingCommands.create(command);
+        addPending(command);
+}
+
+void MultitrackPlayer::addPending(const Command& command)
+{
+    pendingCommands.removeIndexesMatching([&](const Command& waiting)
+                                          { return isSameKind(waiting, command); });
+    pendingCommands.create(command);
+}
+
+bool MultitrackPlayer::isSameKind(const Command& a, const Command& b) noexcept
+{
+    auto isTransport = [](const Command& command)
+    {
+        return command.type == CommandType::Play
+               || command.type == CommandType::Stop;
+    };
+
+    return a.type == b.type || (isTransport(a) && isTransport(b));
 }
 
 void MultitrackPlayer::applyCommands() noexcept
@@ -179,8 +199,7 @@ void MultitrackPlayer::apply(Command& command) noexcept
             break;
 
         case CommandType::SetEditList:
-            editList = std::move(command.editList);
-            updateLength();
+            changeEditList(std::move(command.editList));
             break;
 
         case CommandType::Play:
@@ -198,6 +217,22 @@ void MultitrackPlayer::apply(Command& command) noexcept
             requestPosition(command.position);
             break;
     }
+}
+
+void MultitrackPlayer::changeEditList(SharedEditList newList) noexcept
+{
+    if (playing && editList != nullptr && newList != nullptr)
+    {
+        previousEditList = std::move(editList);
+        editCrossfade.start();
+    }
+    else
+    {
+        endEditCrossfade();
+    }
+
+    editList = std::move(newList);
+    updateLength();
 }
 
 void MultitrackPlayer::updateLength() noexcept
@@ -271,6 +306,13 @@ void MultitrackPlayer::stopNow() noexcept
     playing = false;
     stopAfterFade = false;
     fade.reset(false);
+    endEditCrossfade();
+}
+
+void MultitrackPlayer::endEditCrossfade() noexcept
+{
+    editCrossfade.finish();
+    previousEditList.reset();
 }
 
 int MultitrackPlayer::getFramesToRender(int framesLeftInBlock) const noexcept
@@ -293,6 +335,7 @@ void MultitrackPlayer::renderFrames(MS::Buffer& output,
     auto anySoloed = isAnyActiveChannelSoloed();
 
     fade.fill(envelope);
+    editCrossfade.fill(Span<float>(editWeights).first(numFrames));
 
     for (auto index = 0; index < getNumActiveChannels(); ++index)
     {
@@ -307,6 +350,9 @@ void MultitrackPlayer::renderFrames(MS::Buffer& output,
         fillGains(gain, envelope, gains);
         renderSource(source, gains, output, offset);
     }
+
+    if (!editCrossfade.isActive())
+        previousEditList.reset();
 }
 
 void MultitrackPlayer::renderSource(const PlayerSource& source,
@@ -337,10 +383,22 @@ void MultitrackPlayer::readSource(const PlayerSource& source,
                                   int channel,
                                   Span<float> destination) noexcept
 {
-    if (source.followsEdit && editList != nullptr)
-        renderChannel(*editList, reader, channel, position, destination);
-    else
+    if (!source.followsEdit || editList == nullptr)
+    {
         reader.read(channel, position, destination);
+        return;
+    }
+
+    renderChannel(*editList, reader, channel, position, destination);
+
+    if (previousEditList == nullptr)
+        return;
+
+    auto numFrames = destination.size();
+    auto previous = Span<float>(previousEditAudio).first(numFrames);
+
+    renderChannel(*previousEditList, reader, channel, position, previous);
+    crossfadeInto(previous, Span<float>(editWeights).first(numFrames), destination);
 }
 
 void MultitrackPlayer::advancePosition(int numFrames) noexcept
