@@ -32,7 +32,10 @@ public:
         setTracks(const Vector<Track>& tracks, FrameCount length, double sampleRate);
     void setTempoMap(const TempoMap& newTempoMap);
     void setDivision(GridDivision newDivision);
-    void setEdit(const EditList& edit);
+
+    // The drum group's edit, and how long the timeline runs with it.
+    void setEdit(const EditList& edit, FrameCount length);
+    int getSelectedSegment() const noexcept { return lanes.getSelectedSegment(); }
 
     void setPlayhead(FrameCount position, bool isPlaying);
 
@@ -41,6 +44,9 @@ public:
     void zoomToFit();
 
     std::function<void(FrameCount)> onSeek = [](FrameCount) {};
+    std::function<void(FrameCount)> onSplit = [](FrameCount) {};
+    std::function<void(const EditList&, const std::string& description)> onEdit =
+        [](const EditList&, const std::string&) {};
     std::function<void(int trackIndex, const ChannelSettings&)> onMixChange =
         [](int, const ChannelSettings&) {};
 

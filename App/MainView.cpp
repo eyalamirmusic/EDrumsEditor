@@ -53,6 +53,10 @@ void MainView::wireControls()
     { timeline.setDivision(division); };
 
     timeline.onSeek = [this](FrameCount position) { seek(position); };
+    timeline.onSplit = [this](FrameCount position)
+    { editIf(session.splitAt(position)); };
+    timeline.onEdit = [this](const EditList& edit, const std::string& description)
+    { editIf(session.applyEdit(edit, description)); };
 
     timeline.onMixChange = [this](int trackIndex, const ChannelSettings& mix)
     { session.setTrackMix(trackIndex, mix); };
@@ -109,7 +113,38 @@ void MainView::showTracks()
     timeline.setTracks(project.getTracks(),
                        session.getLength(),
                        project.getSampleRate().value_or(0.0));
-    timeline.setEdit(EditList(session.getLength()));
+    showEdit();
+}
+
+void MainView::showEdit()
+{
+    timeline.setEdit(session.getEditList(), session.getLength());
+}
+
+void MainView::editIf(bool changed)
+{
+    if (changed)
+        showEdit();
+}
+
+void MainView::splitAtPlayhead()
+{
+    editIf(session.splitAtPlayhead());
+}
+
+void MainView::deleteSelectedSegment()
+{
+    editIf(session.removeSegment(timeline.getSelectedSegment()));
+}
+
+void MainView::undo()
+{
+    editIf(session.undo());
+}
+
+void MainView::redo()
+{
+    editIf(session.redo());
 }
 
 void MainView::paint(UI::Graphics& g)
@@ -136,13 +171,24 @@ void MainView::resized()
 
 bool MainView::keyDown(const UI::KeyEvent& event)
 {
-    if (event.keyCode == UI::KeyCode::Space)
-    {
-        session.togglePlayback();
-        refresh();
-        return true;
-    }
+    if (event.modifiers.command)
+        return false;
 
-    return timeline.keyDown(event);
+    switch (event.keyCode)
+    {
+        case UI::KeyCode::Space:
+            session.togglePlayback();
+            refresh();
+            return true;
+        case UI::KeyCode::S:
+            splitAtPlayhead();
+            return true;
+        case UI::KeyCode::Delete:
+        case UI::KeyCode::ForwardDelete:
+            deleteSelectedSegment();
+            return true;
+        default:
+            return timeline.keyDown(event);
+    }
 }
 } // namespace EDrums::App

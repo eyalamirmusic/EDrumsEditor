@@ -91,6 +91,27 @@ auto tNoHit = test("SegmentDrag/aDragOnNothingChangesNothing") = []
     check(dragTo(7, SegmentPart::Body, 0, 5000) == makeSplitEdit());
 };
 
+auto tFindMoved = test("SegmentDrag/findsTheMovedSegmentAfterItIsResorted") = []
+{
+    auto drag = SegmentDrag {.original = makeSplitEdit(),
+                             .hit = {.segment = 0, .part = SegmentPart::Body},
+                             .pressFrame = 0};
+    auto result = applyDrag(drag, 50'000);
+
+    check(result.getSegments()[1].source.start == 0);
+    check(findDraggedSegment(drag, result) == 1);
+};
+
+auto tFindTrimmed = test("SegmentDrag/findsTheTrimmedSegment") = []
+{
+    auto drag = SegmentDrag {.original = makeSplitEdit(),
+                             .hit = {.segment = 1, .part = SegmentPart::StartEdge},
+                             .pressFrame = splitFrame};
+
+    check(findDraggedSegment(drag, applyDrag(drag, splitFrame + 3000)) == 1);
+    check(findDraggedSegment({}, makeSplitEdit()) == -1);
+};
+
 auto tDescriptions = test("SegmentDrag/describesEachKindOfDrag") = []
 {
     check(describeDrag(SegmentPart::Body) == "Move segment");

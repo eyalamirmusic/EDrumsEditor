@@ -1,6 +1,8 @@
 #include "TrackLanes.h"
 #include "TimelineColours.h"
 
+#include <utility>
+
 namespace EDrums::App
 {
 constexpr auto minGridLineSpacing = 6.f;
@@ -57,13 +59,22 @@ void TrackLanes::setGrid(const Grid& newGrid)
 void TrackLanes::setEdit(const EditList& newEdit)
 {
     edit = newEdit;
+
+    if (!edit.isValidIndex(selectedSegment))
+        selectedSegment = -1;
+
     repaint();
+}
+
+const EditList& TrackLanes::getShownEdit() const noexcept
+{
+    return preview ? *preview : edit;
 }
 
 Vector<PeakSegment> TrackLanes::getSegmentsDrawn(const Lane& lane) const
 {
     if (lane.kind == TrackKind::Drum)
-        return toPeakSegments(edit);
+        return toPeakSegments(getShownEdit());
 
     return getWholeSourceSegments(
         lane.audio != nullptr ? (FrameCount) lane.audio->getNumFrames() : 0);
@@ -150,12 +161,15 @@ void TrackLanes::paintWaveform(UI::Graphics& g, Lane& lane, UI::Rect bounds)
 
 void TrackLanes::paintSegments(UI::Graphics& g, UI::Rect bounds)
 {
-    for (auto& segment: edit.getSegments())
-        paintSegment(g, segment, bounds);
+    auto& segments = getShownEdit().getSegments();
+
+    for (auto index = 0; index < segments.size(); ++index)
+        paintSegment(g, segments[index], index == selectedSegment, bounds);
 }
 
 void TrackLanes::paintSegment(UI::Graphics& g,
                               const Segment& segment,
+                              bool isSelected,
                               UI::Rect bounds)
 {
     auto left = axis.frameToX(segment.timelineStart);
@@ -166,7 +180,8 @@ void TrackLanes::paintSegment(UI::Graphics& g,
 
     auto area = UI::Rect {left, bounds.y, right - left, bounds.h - 1.f};
 
-    g.setColour(TimelineColours::getSegment());
+    g.setColour(isSelected ? TimelineColours::getSelectedSegment()
+                           : TimelineColours::getSegment());
     g.fillRect(area);
 
     g.setColour(TimelineColours::getSegmentEdge());
@@ -216,13 +231,99 @@ void TrackLanes::paintFades(UI::Graphics& g, const Segment& segment, UI::Rect ar
     handle(getFadeOutHandleX(segment, axis));
 }
 
+SegmentHit TrackLanes::findSegmentPartAt(UI::Point position) const
+{
+    auto lane = layout.getLaneAt(position.y);
+
+    if (lane < 0 || lanes[lane]->kind != TrackKind::Drum)
+        return {};
+
+    return hitTestSegments(
+        edit, axis, position.x, position.y - layout.getLane(lane).top);
+}
+
+void TrackLanes::select(int segment)
+{
+    selectedSegment = segment;
+    repaint();
+}
+
 void TrackLanes::mouseDown(const UI::MouseEvent& event)
 {
-    onSeek(axis.xToFrame(event.position.x));
+    auto frame = axis.xToFrame(event.position.x);
+    auto hit = findSegmentPartAt(event.position);
+
+    if (hit.isHit() && event.modifiers.alt)
+    {
+        onSplit(frame);
+        return;
+    }
+
+    select(hit.segment);
+
+    if (hit.isHit())
+        drag = SegmentDrag {.original = edit, .hit = hit, .pressFrame = frame};
+    else
+        onSeek(frame);
 }
 
 void TrackLanes::mouseDrag(const UI::MouseEvent& event)
 {
-    onSeek(axis.xToFrame(event.position.x));
+    auto frame = axis.xToFrame(event.position.x);
+
+    if (!drag)
+    {
+        onSeek(frame);
+        return;
+    }
+
+    preview = applyDrag(*drag, frame);
+    selectedSegment = findDraggedSegment(*drag, *preview);
+    repaint();
+}
+
+void TrackLanes::mouseUp(const UI::MouseEvent& event)
+{
+    if (drag && (!preview || *preview == drag->original))
+        onSeek(axis.xToFrame(event.position.x));
+
+    finishDrag();
+}
+
+void TrackLanes::mouseCancel(const UI::MouseEvent&)
+{
+    drag.reset();
+    preview.reset();
+    repaint();
+}
+
+void TrackLanes::finishDrag()
+{
+    auto finished = std::exchange(drag, std::nullopt);
+    auto result = std::exchange(preview, std::nullopt);
+
+    if (finished && result && *result != finished->original)
+        onEdit(*result, describeDrag(finished->hit.part));
+
+    repaint();
+}
+
+void TrackLanes::mouseMove(const UI::MouseEvent& event)
+{
+    switch (findSegmentPartAt(event.position).part)
+    {
+        case SegmentPart::StartEdge:
+        case SegmentPart::EndEdge:
+        case SegmentPart::FadeIn:
+        case SegmentPart::FadeOut:
+            setMouseCursor(Graphics::MouseCursor::ResizeLeftRight);
+            break;
+        case SegmentPart::Body:
+            setMouseCursor(Graphics::MouseCursor::PointingHand);
+            break;
+        case SegmentPart::None:
+            setMouseCursor(Graphics::MouseCursor::Default);
+            break;
+    }
 }
 } // namespace EDrums::App

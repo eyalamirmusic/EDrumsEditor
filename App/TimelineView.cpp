@@ -20,6 +20,9 @@ TimelineView::TimelineView()
 {
     ruler.onSeek = [this](FrameCount frame) { onSeek(frame); };
     lanes.onSeek = [this](FrameCount frame) { onSeek(frame); };
+    lanes.onSplit = [this](FrameCount frame) { onSplit(frame); };
+    lanes.onEdit = [this](const EditList& edit, const std::string& description)
+    { onEdit(edit, description); };
 
     trackList.onMixChange = [this](int trackIndex, const ChannelSettings& mix)
     { onMixChange(trackIndex, mix); };
@@ -64,9 +67,11 @@ void TimelineView::setDivision(GridDivision newDivision)
     updateGrid();
 }
 
-void TimelineView::setEdit(const EditList& edit)
+void TimelineView::setEdit(const EditList& edit, FrameCount length)
 {
     lanes.setEdit(edit);
+    axis.setContentLength(length);
+    viewChanged();
 }
 
 void TimelineView::updateGrid()

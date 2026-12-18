@@ -116,7 +116,8 @@ CMake/                 Find modules (CPM), EDrumsTargetSetup.cmake
   `AsyncPeakBuilder` shape).
 - **Project**: `Track` (drum or guide), `SampleRate` (the project-rate rule and
   its message) and `Project` (import with the sample-rate check; drum tracks
-  first, then guides; a track's index is its mixer channel).
+  first, then guides; a track's index is its mixer channel) and the song's
+  `TempoMap` (120 bpm in 4/4 until set; `Session::setTempoMap`).
 - **Session**: `Session` ties a `Project` to an `AudioEngine`: imports, keeps
   the player's sources, channels and edit list in step, opens the device at the
   project rate, runs the transport. It owns the drum edit in an
@@ -163,10 +164,27 @@ CMake/                 Find modules (CPM), EDrumsTargetSetup.cmake
   `currentDocumentVersion`). `Loading/TrackLoading` (`loadTracks` into a
   `Project`, reporting missing files and rate mismatches with Project's
   message; `remapHitTracks` for tracks that did not load).
+- **Timeline** (on `Edit`, `Peaks`, `Timing`; no UI): the timeline view's
+  testable maths. `TimeAxis` (frames to x and back, zoom around an anchor,
+  scroll limits, page-follow), `LaneLayout` (lane spans, vertical scroll, lane
+  under a point), `SegmentHitTest` (fade handles, edges and bodies of the
+  edit's segments), `SegmentDrag` (`applyDrag` from the edit the drag began
+  with, `findDraggedSegment`, undo descriptions), `RulerMarks` (grid lines
+  thinned by spacing, bar label stride, round time ticks), `LanePeaks`
+  (segments to `PeakSegment`s and the per-column peaks cached per zoom) and
+  `TimingLabels` (bpm parsing, signature and division names).
 
-Where later milestones go: the timeline and export each get their own module;
-a quantize result reaches the player as one undo step through
-`Session::applyEdit`.
+The app (`App/`): `MainView` holds the `TransportBar`, the `TempoBar` (fixed
+bpm and signature, MIDI tempo import, grid division) and the `TimelineView`:
+`TrackList` headers beside `TrackLanes` (waveforms, grid, segments, editing
+drags), the `TimelineRuler` and the playhead. Edits go through `Session`;
+`AppMenu` puts Undo/Redo on Cmd+Z / Cmd+Shift+Z. `LaunchFiles` opens
+`EDrumsEditor a.wav b.wav --guide click.wav --tempo song.mid`.
+
+Where later milestones go: export gets its own module; a quantize result
+reaches the player as one undo step through `Session::applyEdit`, and the
+timeline shows it once `MainView` calls `showEdit`. Hit and onset markers
+draw in `TrackLanes`, placed with `TimeAxis`.
 
 ## Realtime rules
 

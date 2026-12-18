@@ -38,6 +38,43 @@ EditList applyDrag(const SegmentDrag& drag, FrameCount frame)
     return edit;
 }
 
+int findDraggedSegment(const SegmentDrag& drag, const EditList& result)
+{
+    if (!drag.original.isValidIndex(drag.hit.segment))
+        return -1;
+
+    auto& before = drag.original.getSegments()[drag.hit.segment];
+
+    auto isDragged = [&](const Segment& after)
+    {
+        auto keepsAudioInPlace = after.getSourceOffset() == before.getSourceOffset();
+
+        switch (drag.hit.part)
+        {
+            case SegmentPart::Body:
+                return after.source == before.source;
+            case SegmentPart::StartEdge:
+                return keepsAudioInPlace
+                       && after.getTimelineEnd() == before.getTimelineEnd();
+            case SegmentPart::EndEdge:
+            case SegmentPart::FadeIn:
+            case SegmentPart::FadeOut:
+                return keepsAudioInPlace
+                       && after.timelineStart == before.timelineStart;
+            case SegmentPart::None:
+                break;
+        }
+
+        return false;
+    };
+
+    for (auto index = 0; index < result.getNumSegments(); ++index)
+        if (isDragged(result.getSegments()[index]))
+            return index;
+
+    return -1;
+}
+
 std::string describeDrag(SegmentPart part)
 {
     switch (part)

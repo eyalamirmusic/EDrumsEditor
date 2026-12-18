@@ -24,6 +24,14 @@ public:
 
     TimelineView& getTimeline() noexcept { return timeline; }
 
+    // The edit commands, each an undo step in the session.
+    void splitAtPlayhead();
+    void deleteSelectedSegment();
+    void undo();
+    void redo();
+    bool canUndo() const noexcept { return session.canUndo(); }
+    bool canRedo() const noexcept { return session.canRedo(); }
+
     void paint(UI::Graphics& g) override;
     void resized() override;
     bool keyDown(const UI::KeyEvent& event) override;
@@ -35,6 +43,8 @@ private:
     void changeTempoMap(const TempoMap& tempoMap);
     void seek(FrameCount position);
     void showTracks();
+    void showEdit();
+    void editIf(bool changed);
 
     Session& session;
 

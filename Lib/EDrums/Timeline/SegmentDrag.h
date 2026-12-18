@@ -21,6 +21,10 @@ struct SegmentDrag
 // unchanged when the drag hit nothing.
 EditList applyDrag(const SegmentDrag& drag, FrameCount frame);
 
+// Where the dragged segment is in the edit the drag gave, which a move may have
+// re-sorted: -1 when it is not there.
+int findDraggedSegment(const SegmentDrag& drag, const EditList& result);
+
 // What the drag does, for the undo history: "Move segment", "Trim start", ...
 std::string describeDrag(SegmentPart part);
 } // namespace EDrums
